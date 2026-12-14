@@ -1,19 +1,14 @@
-import React, { useEffect, useRef } from 'react';
-import {
-  StyleSheet,
-  View,
-  Text,
-  TouchableOpacity,
-  Modal,
-  Animated,
-  Easing,
-  Share,
-} from 'react-native';
+import React, { useEffect } from 'react';
+import { Image, Modal, Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Crown, Trophy, Target, Users, Lightbulb, Navigation, Share as ShareIcon, X } from 'lucide-react-native';
-import Colors from '@/constants/colors';
+import C from '@/constants/colors';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { displayFont } from '@/constants/typography';
+import { NightPress } from '@/components/NightPress';
 
 interface RecapScreenProps {
   visible: boolean;
@@ -28,306 +23,96 @@ interface RecapScreenProps {
 }
 
 export default function RecapScreen({
-  visible,
-  onClose,
-  winnerEmail,
-  isWinner,
-  closestDistance,
-  cluesSolved,
-  connectionsMade,
-  hintTokensLeft,
-  cityName,
+  visible, onClose, winnerEmail, isWinner, closestDistance, cluesSolved, connectionsMade, hintTokensLeft, cityName,
 }: RecapScreenProps) {
   const { t } = useLanguage();
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const scaleAnim = useRef(new Animated.Value(0.8)).current;
-  const crownAnim = useRef(new Animated.Value(0)).current;
-
+  const insets = useSafeAreaInsets();
+  const reduced = useReducedMotion();
+  const glow = useSharedValue(0);
+  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
   useEffect(() => {
-    if (visible) {
-      Animated.parallel([
-        Animated.timing(fadeAnim, {
-          toValue: 1,
-          duration: 400,
-          easing: Easing.out(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(scaleAnim, {
-          toValue: 1,
-          duration: 500,
-          easing: Easing.out(Easing.back(1.2)),
-          useNativeDriver: true,
-        }),
-        Animated.sequence([
-          Animated.delay(300),
-          Animated.timing(crownAnim, {
-            toValue: 1,
-            duration: 600,
-            easing: Easing.bounce,
-            useNativeDriver: true,
-          }),
-        ]),
-      ]).start();
-    } else {
-      fadeAnim.setValue(0);
-      scaleAnim.setValue(0.8);
-      crownAnim.setValue(0);
-    }
-  }, [visible, fadeAnim, scaleAnim, crownAnim]);
+    if (!visible || !isWinner) return;
+    if (Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    if (!reduced) glow.value = withSequence(withTiming(0.2, { duration: 700 }), withTiming(0, { duration: 1400 }));
+    return () => { glow.value = 0; };
+  }, [visible, isWinner, reduced, glow]);
 
+  const found = winnerEmail ? t('foundTheBounty', { name: winnerEmail }) : t('someoneFoundBounty');
   const handleShare = async () => {
     const message = isWinner
       ? t('shareWinnerMsg', { city: cityName })
       : t('shareLostMsg', {
           city: cityName,
-          found: winnerEmail
-            ? t('foundTheBounty', { name: winnerEmail })
-            : t('someoneFoundBounty'),
+          found,
           distance: closestDistance !== null ? `${closestDistance}m` : t('shareGotClose'),
         });
-
     try {
       await Share.share({ message });
-    } catch (e) {
-      // User cancelled or share failed
+    } catch {
+      // User cancelled or share failed.
     }
   };
 
+  if (!visible) return null;
   const stats = [
-    {
-      icon: Navigation,
-      label: t('statClosestDistance'),
-      value: closestDistance !== null ? `${closestDistance}m` : '—',
-      color: Colors.accent.primary,
-    },
-    {
-      icon: Target,
-      label: t('statCluesSolved'),
-      value: String(cluesSolved),
-      color: Colors.accent.teal,
-    },
-    {
-      icon: Users,
-      label: t('statConnections'),
-      value: String(connectionsMade),
-      color: Colors.accent.primaryLight,
-    },
-    {
-      icon: Lightbulb,
-      label: t('statHintsLeft'),
-      value: String(hintTokensLeft),
-      color: Colors.status.warning,
-    },
+    { icon: Navigation, label: t('statClosestDistance'), value: closestDistance !== null ? `${closestDistance}m` : '—' },
+    { icon: Target, label: t('statCluesSolved'), value: cluesSolved },
+    { icon: Users, label: t('statConnections'), value: connectionsMade },
+    { icon: Lightbulb, label: t('statHintsLeft'), value: hintTokensLeft },
   ];
-
+  const Emblem = isWinner ? Crown : Trophy;
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <Animated.View
-          style={[
-            styles.card,
-            {
-              opacity: fadeAnim,
-              transform: [{ scale: scaleAnim }],
-            },
-          ]}
-        >
-          <LinearGradient
-            colors={[Colors.gradient.backgroundStart, Colors.gradient.backgroundEnd]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 0, y: 1 }}
-            style={styles.gradient}
-          >
-            {/* Close button */}
-            <TouchableOpacity style={styles.closeButton} onPress={onClose} activeOpacity={0.7}>
-              <X color={Colors.dark.textMuted} size={20} />
-            </TouchableOpacity>
-
-            {/* Crown / Trophy animation */}
-            <Animated.View
-              style={[
-                styles.crownContainer,
-                {
-                  transform: [
-                    {
-                      scale: crownAnim.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [0, 1],
-                      }),
-                    },
-                  ],
-                },
-              ]}
-            >
-              {isWinner ? (
-                <Crown color={Colors.accent.primary} size={56} />
-              ) : (
-                <Trophy color={Colors.accent.primary} size={48} />
-              )}
-            </Animated.View>
-
-            {/* Title */}
-            <Text style={styles.title}>
-              {isWinner ? t('recapWinnerTitle') : t('recapCompleteTitle')}
-            </Text>
-
-            {/* Winner reveal */}
-            <Text style={styles.subtitle}>
-              {isWinner
-                ? t('recapWinnerSubtitle')
-                : winnerEmail
-                  ? t('foundTheBounty', { name: winnerEmail })
-                  : t('someoneFoundBounty')}
-            </Text>
-
-            <Text style={styles.cityText}>{cityName.toUpperCase()}</Text>
-
-            {/* Stats grid */}
-            <View style={styles.statsGrid}>
-              {stats.map((stat, idx) => (
-                <View
-                  key={idx}
-                  style={[
-                    styles.statCard,
-                    idx % 2 === 0 ? { marginRight: 8 } : null,
-                    idx < stats.length - 2 ? { marginBottom: 8 } : null,
-                  ]}
-                >
-                  <stat.icon color={stat.color} size={20} />
-                  <Text style={styles.statValue}>{stat.value}</Text>
-                  <Text style={styles.statLabel}>{stat.label}</Text>
-                </View>
-              ))}
-            </View>
-
-            {/* Share button */}
-            <TouchableOpacity style={styles.shareButton} onPress={handleShare} activeOpacity={0.8}>
-              <ShareIcon color="#000" size={18} />
-              <Text style={styles.shareButtonText}>{t('shareResult')}</Text>
-            </TouchableOpacity>
-
-            {/* Play again */}
-            <TouchableOpacity style={styles.playAgainButton} onPress={onClose} activeOpacity={0.7}>
-              <Text style={styles.playAgainText}>{t('backToHunt')}</Text>
-            </TouchableOpacity>
-          </LinearGradient>
+    <Modal visible transparent animationType="none" onRequestClose={onClose}>
+      <Animated.View entering={reduced ? undefined : FadeIn.duration(280)} style={[s.scrim, { paddingTop: insets.top + 14 }]}>
+        <Animated.View entering={reduced ? undefined : FadeInDown.springify().damping(22).stiffness(145)} style={s.sheet}>
+          <Image source={require('../assets/images/rooftops.jpg')} accessible={false} style={s.art} />
+          <LinearGradient colors={['transparent', C.dark.surface]} style={s.fade} />
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, glowStyle]}>
+            <LinearGradient colors={[C.accent.primary, 'transparent']} style={StyleSheet.absoluteFill} />
+          </Animated.View>
+          <View style={s.bar}>
+            <Text style={s.city}>{cityName}</Text>
+            <NightPress style={s.close} accessibilityLabel={t('backToHunt')} onPress={onClose}><X size={20} color={C.dark.textSecondary} /></NightPress>
+          </View>
+          <ScrollView contentContainerStyle={[s.body, { paddingBottom: insets.bottom + 16 }]}>
+            <Emblem size={34} strokeWidth={1.4} color={isWinner ? C.accent.primary : C.dark.textSecondary} />
+            <Text style={s.title}>{isWinner ? t('recapWinnerTitle') : t('recapCompleteTitle')}</Text>
+            <Text style={s.subtitle}>{isWinner ? t('recapWinnerSubtitle') : found}</Text>
+            {stats.map(({ icon: Icon, label, value }, index) => (
+              <Animated.View key={label} entering={reduced ? undefined : FadeInDown.delay(140 + index * 55).duration(360)} style={s.stat}>
+                <Icon color={C.dark.textMuted} size={18} strokeWidth={1.5} />
+                <Text style={s.statLabel}>{label}</Text>
+                <Text style={s.value}>{value}</Text>
+              </Animated.View>
+            ))}
+            <NightPress style={s.share} onPress={handleShare}>
+              <ShareIcon color={C.accent.primary} size={17} />
+              <Text style={s.action}>{t('shareResult')}</Text>
+            </NightPress>
+            <NightPress style={s.return} onPress={onClose}><Text style={s.back}>{t('backToHunt')}</Text></NightPress>
+          </ScrollView>
         </Animated.View>
-      </View>
+      </Animated.View>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.9)',
-    justifyContent: 'center' as const,
-    alignItems: 'center' as const,
-    padding: 24,
-  },
-  card: {
-    borderRadius: 28,
-    overflow: 'hidden',
-    width: '100%' as any,
-    maxWidth: 380,
-    borderWidth: 1,
-    borderColor: Colors.dark.border,
-  },
-  gradient: {
-    padding: 28,
-    alignItems: 'center' as const,
-    position: 'relative' as const,
-  },
-  closeButton: {
-    position: 'absolute' as const,
-    top: 16,
-    right: 16,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: Colors.dark.card,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    zIndex: 10,
-  },
-  crownContainer: {
-    marginBottom: 16,
-    marginTop: 8,
-  },
-  title: {
-    fontFamily: displayFont,
-    fontSize: 22,
-    fontWeight: '900' as const,
-    color: Colors.accent.primary,
-    textAlign: 'center' as const,
-    letterSpacing: 1.5,
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 15,
-    color: Colors.dark.textSecondary,
-    textAlign: 'center' as const,
-    marginBottom: 4,
-  },
-  cityText: {
-    fontSize: 13,
-    fontWeight: '700' as const,
-    color: Colors.dark.textMuted,
-    letterSpacing: 2,
-    marginBottom: 24,
-  },
-  statsGrid: {
-    flexDirection: 'row' as const,
-    flexWrap: 'wrap' as const,
-    justifyContent: 'center' as const,
-    marginBottom: 24,
-  },
-  statCard: {
-    backgroundColor: Colors.dark.card,
-    borderRadius: 14,
-    padding: 14,
-    alignItems: 'center' as const,
-    width: '47%' as any,
-    borderWidth: 1,
-    borderColor: Colors.dark.border,
-  },
-  statValue: {
-    fontSize: 24,
-    fontWeight: '900' as const,
-    color: Colors.dark.text,
-    marginTop: 8,
-  },
-  statLabel: {
-    fontSize: 11,
-    fontWeight: '600' as const,
-    color: Colors.dark.textMuted,
-    marginTop: 2,
-    letterSpacing: 0.5,
-  },
-  shareButton: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    backgroundColor: Colors.accent.primary,
-    paddingVertical: 16,
-    borderRadius: 14,
-    gap: 8,
-    width: '100%' as any,
-    marginBottom: 12,
-  },
-  shareButtonText: {
-    fontSize: 15,
-    fontWeight: '700' as const,
-    color: '#000',
-    letterSpacing: 0.5,
-  },
-  playAgainButton: {
-    alignItems: 'center' as const,
-    paddingVertical: 12,
-  },
-  playAgainText: {
-    fontSize: 14,
-    fontWeight: '600' as const,
-    color: Colors.dark.textMuted,
-  },
+const s = StyleSheet.create({
+  scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.76)', justifyContent: 'flex-end', alignItems: 'center' },
+  sheet: { backgroundColor: C.dark.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, overflow: 'hidden', width: '100%', maxWidth: 580, maxHeight: '100%', borderColor: C.dark.borderLight, borderTopWidth: StyleSheet.hairlineWidth },
+  art: { position: 'absolute', width: '100%', height: 245, opacity: 0.42 },
+  fade: { position: 'absolute', width: '100%', height: 245 },
+  bar: { flexDirection: 'row', alignItems: 'center', paddingLeft: 25, paddingRight: 12, paddingTop: 10 },
+  city: { flex: 1, fontSize: 12, fontWeight: '500', letterSpacing: 2.6, textTransform: 'uppercase', color: C.dark.textSecondary },
+  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  body: { alignItems: 'center', paddingHorizontal: 25, paddingTop: 14 },
+  title: { fontFamily: displayFont, fontSize: 19, color: C.dark.text, textAlign: 'center', letterSpacing: 1.2, marginTop: 15 },
+  subtitle: { fontSize: 14, lineHeight: 21, textAlign: 'center', color: C.dark.textSecondary, marginTop: 7, marginBottom: 24 },
+  stat: { width: '100%', flexDirection: 'row', gap: 13, alignItems: 'center', minHeight: 53, paddingVertical: 13, borderBottomColor: C.dark.borderLight, borderBottomWidth: StyleSheet.hairlineWidth },
+  statLabel: { flex: 1, fontSize: 15, color: C.dark.textSecondary },
+  value: { fontSize: 17, color: C.dark.text, fontWeight: '500', fontVariant: ['tabular-nums'] },
+  share: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 28, gap: 10, minHeight: 50, borderRadius: 14, borderColor: C.accent.primary, borderWidth: 1, width: '100%' },
+  action: { fontSize: 15, fontWeight: '500', color: C.accent.primary },
+  return: { paddingVertical: 16, width: '100%', alignItems: 'center' },
+  back: { fontSize: 15, color: C.dark.textSecondary },
 });

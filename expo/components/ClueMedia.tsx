@@ -3,12 +3,12 @@ import {
   StyleSheet,
   View,
   Text,
-  TouchableOpacity,
+  useWindowDimensions,
   Image,
   Modal,
   Platform,
   ActivityIndicator,
-  Dimensions,
+
 } from 'react-native';
 import { useEvent, useEventListener } from 'expo';
 import {
@@ -23,7 +23,8 @@ import Colors from '@/constants/colors';
 import { buildPublicMediaUrl, getSignedMediaUrl } from '@/lib/media-url';
 import { useLanguage } from '@/contexts/LanguageContext';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+import { NightPress as TouchableOpacity } from './NightPress';
+import { useReducedMotion } from 'react-native-reanimated';
 
 interface ClueMediaProps {
   imageUrl?: string;
@@ -37,9 +38,9 @@ export default React.memo(function ClueMedia({ imageUrl, videoUrl, audioUrl }: C
 
   return (
     <View style={styles.mediaContainer}>
-      {imageUrl && <ClueImage url={imageUrl} />}
-      {videoUrl && <ClueVideo url={videoUrl} />}
-      {audioUrl && <ClueAudio url={audioUrl} />}
+      {imageUrl && <ClueImage key={imageUrl} url={imageUrl} />}
+      {videoUrl && <ClueVideo key={videoUrl} url={videoUrl} />}
+      {audioUrl && <ClueAudio key={audioUrl} url={audioUrl} />}
     </View>
   );
 });
@@ -73,6 +74,8 @@ function useMediaSource(rawUrl: string) {
 }
 
 function ClueImage({ url }: { url: string }) {
+  const {width} = useWindowDimensions();
+  const reduced = useReducedMotion();
   const { t } = useLanguage();
   const [fullscreen, setFullscreen] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
@@ -144,7 +147,7 @@ function ClueImage({ url }: { url: string }) {
       <Modal
         visible={fullscreen}
         transparent={true}
-        animationType="fade"
+        animationType={reduced ? 'none' : 'fade'}
         onRequestClose={() => setFullscreen(false)}
       >
         <View style={styles.fullscreenOverlay}>
@@ -157,7 +160,7 @@ function ClueImage({ url }: { url: string }) {
           </TouchableOpacity>
           <Image
             source={{ uri }}
-            style={styles.fullscreenImage}
+            style={[styles.fullscreenImage, {width: width - 32}]}
             resizeMode="contain"
           />
         </View>
@@ -366,13 +369,14 @@ const styles = StyleSheet.create({
   imageWrapper: {
     borderRadius: 12,
     overflow: 'hidden',
-    backgroundColor: C.dark.cardElevated,
+    backgroundColor: C.dark.surface,
     position: 'relative' as const,
   },
   clueImage: {
     width: '100%',
-    height: 200,
-    borderRadius: 12,
+    aspectRatio: 1,
+    maxHeight: 400,
+    borderRadius: 9,
   },
   expandBadge: {
     position: 'absolute',
@@ -385,7 +389,7 @@ const styles = StyleSheet.create({
   videoWrapper: {
     borderRadius: 12,
     overflow: 'hidden',
-    backgroundColor: C.dark.cardElevated,
+    backgroundColor: C.dark.surface,
     position: 'relative' as const,
   },
   clueVideo: {
@@ -410,7 +414,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.3)',
   },
   audioWrapper: {
-    backgroundColor: C.dark.cardElevated,
+    backgroundColor: C.dark.surface,
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
@@ -457,13 +461,13 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: C.dark.cardElevated,
+    backgroundColor: C.dark.surface,
     zIndex: 1,
     borderRadius: 12,
   },
   mediaError: {
     height: 120,
-    backgroundColor: C.dark.cardElevated,
+    backgroundColor: C.dark.surface,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
@@ -507,7 +511,7 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   fullscreenImage: {
-    width: SCREEN_WIDTH - 40,
+
     height: '70%',
   },
 });

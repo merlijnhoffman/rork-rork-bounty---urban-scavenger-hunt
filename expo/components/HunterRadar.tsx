@@ -1,5 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { StyleSheet, View, Text, Animated, Easing } from 'react-native';
+import { StyleSheet, View, Text } from 'react-native';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated';
+import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { Radar, RefreshCw } from 'lucide-react-native';
 import Colors from '@/constants/colors';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -15,97 +17,71 @@ interface HunterRadarProps {
 }
 
 const COMPASS_LABELS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const radarSize = 192;
+const center = radarSize / 2;
+const maxRadius = center - 8;
+
+const RangeGrid = React.memo(function RangeGrid() {
+  return (
+    <Svg width={radarSize} height={radarSize}>
+      {[29, 58, 87].map(r => (
+        <Circle key={r} cx={center} cy={center} r={r} stroke={Colors.dark.borderLight} strokeWidth={0.75} fill="none" />
+      ))}
+      <Path d="M96 9V183M9 96H183" stroke={Colors.dark.border} strokeWidth={0.75} />
+      {Array.from({ length: 72 }, (_, i) => (
+        <Line key={i} x1={center} x2={center} y1={1} y2={i % 9 === 0 ? 8 : 4}
+          stroke={i % 9 === 0 ? Colors.dark.textSecondary : Colors.dark.borderLight}
+          transform={`rotate(${i * 5} ${center} ${center})`} />
+      ))}
+    </Svg>
+  );
+});
 
 export default function HunterRadar({ nearbyCount, nearbyHunters, heading, isRefreshing }: HunterRadarProps) {
   const { t } = useLanguage();
-  const pulseAnim = useRef(new Animated.Value(0)).current;
-  const rotateAnim = useRef(new Animated.Value(0)).current;
-  const spinAnim = useRef(new Animated.Value(0)).current;
-  const compassAnim = useRef(new Animated.Value(0)).current;
-  const rotationRef = useRef<number>(0);
+  const reduced = useReducedMotion();
+  const sweep = useSharedValue(0);
+  const spin = useSharedValue(0);
+  const compass = useSharedValue(0);
+  const rotationRef = useRef(0);
 
   useEffect(() => {
-    const pulse = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 2000,
-          easing: Easing.out(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 0,
-          duration: 0,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    pulse.start();
+    if (reduced) return;
+    sweep.value = withRepeat(withTiming(360, { duration: 6400, easing: Easing.linear }), -1);
+    return () => cancelAnimation(sweep);
+  }, [reduced, sweep]);
 
-    const rotate = Animated.loop(
-      Animated.timing(rotateAnim, {
-        toValue: 1,
-        duration: 4000,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      }),
-    );
-    rotate.start();
-
-    return () => {
-      pulse.stop();
-      rotate.stop();
-    };
-  }, [pulseAnim, rotateAnim]);
-
-  // Scanning indicator spins while nearby data refreshes
   useEffect(() => {
-    if (!isRefreshing) return;
-    const loop = Animated.loop(
-      Animated.timing(spinAnim, {
-        toValue: 1,
-        duration: 1100,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      }),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [isRefreshing, spinAnim]);
+    if (!isRefreshing || reduced) return;
+    spin.value = 0;
+    spin.value = withRepeat(withTiming(360, { duration: 1400, easing: Easing.linear }), -1);
+    return () => cancelAnimation(spin);
+  }, [isRefreshing, reduced, spin]);
 
-  // Compass: rotate the radar so "up" is the direction the player is facing.
-  // Uses shortest-path rotation so the dial never spins the long way around.
+  // Keep the shortest compass rotation, even when heading crosses north.
   useEffect(() => {
-    if (heading === null || heading === undefined) return;
-    const target = -heading;
+    if (heading == null) return;
     const current = rotationRef.current;
-    const delta = ((((target - current) % 360) + 540) % 360) - 180;
+    const delta = ((((-heading - current) % 360) + 540) % 360) - 180;
     rotationRef.current = current + delta;
-    Animated.spring(compassAnim, {
-      toValue: rotationRef.current,
-      useNativeDriver: true,
-      friction: 8,
-      tension: 40,
-    }).start();
-  }, [heading, compassAnim]);
+    compass.value = reduced ? rotationRef.current : withSpring(rotationRef.current, { damping: 16, stiffness: 110 });
+  }, [heading, compass, reduced]);
 
-  const compassActive = heading !== null && heading !== undefined;
+  const dialStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${compass.value}deg` }] }));
+  const sweepStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${sweep.value}deg` }] }));
+  const spinStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value}deg` }] }));
+  // Animate the signal halo only, never displace a reported bearing or range.
+  const haloStyle = useAnimatedStyle(() => ({ opacity: reduced ? 0.2 : 0.22 + 0.12 * Math.sin(sweep.value * Math.PI / 90) }));
 
-  const radarSize = 160;
-  const maxRadius = radarSize / 2 - 8;
-
-  // Place hunter dots on the radar based on bearing + distance
   const hunterDots = nearbyHunters.slice(0, 12).map((hunter, idx) => {
     const angleRad = (hunter.bearing * Math.PI) / 180;
-    // Scale distance: closer hunters are closer to center
     const distRatio = Math.min(hunter.distance / 500, 1);
     const r = distRatio * maxRadius * 0.85;
-    const x = radarSize / 2 + r * Math.sin(angleRad);
-    const y = radarSize / 2 - r * Math.cos(angleRad);
-    return { x, y, idx, distance: hunter.distance, bearing: hunter.bearing };
+    const x = center + r * Math.sin(angleRad);
+    const y = center - r * Math.cos(angleRad);
+    return { x, y, idx };
   });
 
-  // Determine dominant direction for label
   const dominantDirection = (() => {
     if (nearbyHunters.length === 0) return null;
     const sectors: number[] = new Array(8).fill(0);
@@ -120,297 +96,56 @@ export default function HunterRadar({ nearbyCount, nearbyHunters, heading, isRef
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Radar color={Colors.accent.teal} size={16} />
+        <Radar color={Colors.dark.textSecondary} size={16} />
         <Text style={styles.headerText}>{t('radarTitle')}</Text>
         {isRefreshing ? (
-          <Animated.View
-            style={{
-              transform: [
-                {
-                  rotate: spinAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: ['0deg', '360deg'],
-                  }),
-                },
-              ],
-            }}
-          >
+          <Animated.View style={spinStyle}>
             <RefreshCw color={Colors.accent.teal} size={13} />
           </Animated.View>
-        ) : (
-          <View style={styles.liveDot} />
-        )}
+        ) : <View style={styles.liveDot} />}
       </View>
-
-      <View style={styles.radarWrapper}>
-        {/* Radar circle */}
-        <View style={[styles.radarCircle, { width: radarSize, height: radarSize }]}>
-          {/* Pulsing rings */}
-          <Animated.View
-            style={[
-              styles.radarRing,
-              {
-                width: radarSize,
-                height: radarSize,
-                opacity: pulseAnim.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0.6, 0],
-                }),
-                transform: [
-                  {
-                    scale: pulseAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [0.3, 1],
-                    }),
-                  },
-                ],
-              },
-            ]}
-          />
-          <Animated.View
-            style={[
-              styles.radarRing,
-              {
-                width: radarSize * 0.66,
-                height: radarSize * 0.66,
-                opacity: pulseAnim.interpolate({
-                  inputRange: [0, 0.5, 1],
-                  outputRange: [0, 0.5, 0],
-                }),
-                transform: [
-                  {
-                    scale: pulseAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [0.3, 1],
-                    }),
-                  },
-                ],
-              },
-            ]}
-          />
-
-          {/* Static rings */}
-          <View style={[styles.staticRing, { width: radarSize * 0.66, height: radarSize * 0.66 }]} />
-          <View style={[styles.staticRing, { width: radarSize * 0.33, height: radarSize * 0.33 }]} />
-
-          {/* Crosshair lines */}
-          <View style={styles.crosshairV} />
-          <View style={styles.crosshairH} />
-
-          {/* Everything inside this dial rotates with the device heading.
-              Wide interpolation range so accumulated shortest-path rotation
-              extrapolates linearly for any angle. */}
-          <Animated.View
-            style={[
-              styles.dial,
-              {
-                transform: [
-                  {
-                    rotate: compassAnim.interpolate({
-                      inputRange: [-100000, 0, 100000],
-                      outputRange: ['-100000deg', '0deg', '100000deg'],
-                    }),
-                  },
-                ],
-              },
-            ]}
-          >
-            {compassActive && (
-              <View style={styles.northMarker} pointerEvents="none">
-                <Text style={styles.northMarkerText}>N</Text>
-              </View>
-            )}
-
-            {/* Center dot (player) */}
-            <View style={styles.playerDot} />
-
-            {/* Rotating sweep line */}
-            <Animated.View
-              style={[
-                styles.sweepLine,
-                {
-                  transform: [
-                    {
-                      rotate: rotateAnim.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: ['0deg', '360deg'],
-                      }),
-                    },
-                  ],
-                },
-              ]}
-            />
-
-            {/* Hunter dots */}
-            {hunterDots.map((dot) => (
-              <View
-                key={dot.idx}
-                style={[
-                  styles.hunterDot,
-                  {
-                    left: dot.x - 5,
-                    top: dot.y - 5,
-                  },
-                ]}
-              />
-            ))}
-          </Animated.View>
-        </View>
+      <View style={styles.scope}>
+        <RangeGrid />
+        <Animated.View style={[StyleSheet.absoluteFill, dialStyle]}>
+          {!reduced && (
+            <Animated.View style={[StyleSheet.absoluteFill, sweepStyle]}>
+              <Svg width={radarSize} height={radarSize}>
+                <Path d="M96 96L158 35A87 87 0 0 1 183 96Z" fill={Colors.accent.primary} opacity={0.04} />
+                <Path d="M96 96L177 64A87 87 0 0 1 183 96Z" fill={Colors.accent.primary} opacity={0.06} />
+                <Path d="M96 96H183" stroke={Colors.accent.primary} opacity={0.75} />
+              </Svg>
+            </Animated.View>
+          )}
+          {heading != null && <Text style={styles.north}>N</Text>}
+          {hunterDots.map(dot => (
+            <View key={dot.idx} style={[styles.hunter, { left: dot.x - 5, top: dot.y - 5 }]}>
+              <Animated.View style={[styles.halo, haloStyle]} />
+            </View>
+          ))}
+          <View style={styles.player} />
+        </Animated.View>
       </View>
-
       <View style={styles.infoRow}>
         <Text style={styles.countText}>
-          {nearbyCount === 0
-            ? t('radarNoHunters')
-            : nearbyCount === 1
-              ? t('radarOneHunter')
-              : t('radarManyHunters', { n: nearbyCount })}
+          {nearbyCount === 0 ? t('radarNoHunters') : nearbyCount === 1 ? t('radarOneHunter') : t('radarManyHunters', { n: nearbyCount })}
         </Text>
-        {dominantDirection && nearbyCount > 0 && (
-          <View style={styles.directionBadge}>
-            <Text style={styles.directionText}>{dominantDirection}</Text>
-          </View>
-        )}
+        {dominantDirection && nearbyCount > 0 && <Text style={styles.directionText}>{dominantDirection}</Text>}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    backgroundColor: Colors.dark.card,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 18,
-    borderWidth: 1,
-    borderColor: Colors.dark.border,
-    alignItems: 'center',
-  },
-  header: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 8,
-    marginBottom: 14,
-  },
-  headerText: {
-    fontSize: 12,
-    fontWeight: '800' as const,
-    color: Colors.dark.text,
-    letterSpacing: 2,
-    flex: 1,
-  },
-  liveDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: Colors.accent.teal,
-  },
-  radarWrapper: {
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
-  radarCircle: {
-    borderRadius: 80,
-    borderWidth: 1.5,
-    borderColor: 'rgba(20, 184, 166, 0.25)',
-    backgroundColor: 'rgba(20, 184, 166, 0.04)',
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    overflow: 'hidden',
-  },
-  dial: {
-    position: 'absolute' as const,
-    width: '100%' as any,
-    height: '100%' as any,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
-  northMarker: {
-    position: 'absolute' as const,
-    top: 3,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
-  northMarkerText: {
-    fontSize: 10,
-    fontWeight: '900' as const,
-    color: Colors.accent.teal,
-    letterSpacing: 1,
-  },
-  radarRing: {
-    position: 'absolute' as const,
-    borderRadius: 100,
-    borderWidth: 1,
-    borderColor: 'rgba(20, 184, 166, 0.3)',
-  },
-  staticRing: {
-    position: 'absolute' as const,
-    borderRadius: 100,
-    borderWidth: 0.5,
-    borderColor: 'rgba(20, 184, 166, 0.15)',
-  },
-  crosshairV: {
-    position: 'absolute' as const,
-    width: 1,
-    height: '100%' as any,
-    backgroundColor: 'rgba(20, 184, 166, 0.1)',
-  },
-  crosshairH: {
-    position: 'absolute' as const,
-    width: '100%' as any,
-    height: 1,
-    backgroundColor: 'rgba(20, 184, 166, 0.1)',
-  },
-  sweepLine: {
-    position: 'absolute' as const,
-    width: '50%' as any,
-    height: 1.5,
-    left: '50%' as any,
-    top: '50%' as any,
-    backgroundColor: 'rgba(20, 184, 166, 0.4)',
-    transformOrigin: 'left center',
-  },
-  playerDot: {
-    position: 'absolute' as const,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: Colors.accent.primary,
-    borderWidth: 2,
-    borderColor: Colors.dark.background,
-    zIndex: 10,
-  },
-  hunterDot: {
-    position: 'absolute' as const,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: Colors.accent.teal,
-    borderWidth: 1.5,
-    borderColor: Colors.dark.background,
-    zIndex: 5,
-  },
-  infoRow: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 10,
-    marginTop: 14,
-  },
-  countText: {
-    fontSize: 14,
-    fontWeight: '700' as const,
-    color: Colors.dark.text,
-  },
-  directionBadge: {
-    backgroundColor: Colors.accent.tealMuted,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  directionText: {
-    fontSize: 12,
-    fontWeight: '800' as const,
-    color: Colors.accent.teal,
-    letterSpacing: 1,
-  },
+  container: { paddingVertical: 18, marginBottom: 18, borderColor: Colors.dark.border, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, alignItems: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 18 },
+  headerText: { flex: 1, fontSize: 11, fontWeight: '500', color: Colors.dark.textSecondary, textTransform: 'uppercase', letterSpacing: 2 },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: Colors.accent.teal },
+  scope: { width: radarSize, height: radarSize, borderRadius: center, backgroundColor: Colors.dark.background },
+  north: { position: 'absolute', top: 6, left: center - 7, width: 14, backgroundColor: Colors.dark.background, textAlign: 'center', color: Colors.dark.text, fontSize: 10, fontWeight: '600' },
+  player: { position: 'absolute', top: center - 5, left: center - 5, width: 10, height: 10, borderRadius: 5, backgroundColor: Colors.accent.primary, borderWidth: 1, borderColor: Colors.dark.background },
+  hunter: { position: 'absolute', width: 10, height: 10, borderRadius: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.accent.teal, borderWidth: 1, borderColor: Colors.dark.background },
+  halo: { position: 'absolute', width: 17, height: 17, borderRadius: 9, backgroundColor: Colors.accent.teal },
+  infoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16 },
+  countText: { fontSize: 14, flexShrink: 1, color: Colors.dark.text },
+  directionText: { fontSize: 12, paddingLeft: 12, borderLeftWidth: 1, borderColor: Colors.dark.borderLight, color: Colors.dark.textSecondary, letterSpacing: 1 },
 });

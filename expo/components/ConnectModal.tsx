@@ -3,15 +3,17 @@ import {
   StyleSheet,
   Text,
   View,
-  TouchableOpacity,
+  ScrollView,
   Modal,
-  Animated,
-  Dimensions,
+  Image,
+  useWindowDimensions,
   Linking,
   Platform,
   TextInput,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { NightPress as TouchableOpacity } from '@/components/NightPress';
+import Animated, { cancelAnimation, FadeIn, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
 import * as Haptics from 'expo-haptics';
@@ -35,8 +37,6 @@ import { BOUNTY_SUPABASE_URL, BOUNTY_SUPABASE_ANON_KEY } from '@/lib/bountyBacke
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { displayFont } from '@/constants/typography';
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const CODE_EXPIRY_SECONDS = 120;
 const MAX_DISTANCE_METERS = 100;
@@ -70,8 +70,11 @@ export default function ConnectModal({
   const [codeTimeLeft, setCodeTimeLeft] = useState<number>(0);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const fadeAnim = useMemo(() => new Animated.Value(0), []);
-  const pulseAnim = useMemo(() => new Animated.Value(0), []);
+  const reduced = useReducedMotion();
+  const { width } = useWindowDimensions();
+  const qrSize = Math.min(200, Math.max(100, width - 96));
+  const pulse = useSharedValue(1);
+  const pulseStyle = useAnimatedStyle(() => ({ opacity: pulse.value }));
 
   // Camera/scanner state
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
@@ -97,25 +100,16 @@ export default function ConnectModal({
         clearInterval(countdownRef.current);
         countdownRef.current = null;
       }
-      Animated.spring(fadeAnim, { toValue: 0, useNativeDriver: true }).start();
-    } else {
-      Animated.spring(fadeAnim, { toValue: 1, useNativeDriver: true, tension: 50, friction: 7 }).start();
     }
-  }, [visible, fadeAnim]);
+  }, [visible]);
 
-  // QR pulse animation
+  // Keep the QR itself still and high contrast; only the status light breathes.
   useEffect(() => {
-    if (mode === 'generate' && connectionCode) {
-      const loop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(pulseAnim, { toValue: 1, duration: 1500, useNativeDriver: true }),
-          Animated.timing(pulseAnim, { toValue: 0, duration: 1500, useNativeDriver: true }),
-        ]),
-      );
-      loop.start();
-      return () => loop.stop();
-    }
-  }, [mode, connectionCode, pulseAnim]);
+    pulse.value = 1;
+    if (!visible || reduced || !(isGenerating || isVerifying || (mode === 'generate' && connectionCode))) return;
+    pulse.value = withRepeat(withTiming(0.4, { duration: 1450 }), -1, true);
+    return () => cancelAnimation(pulse);
+  }, [visible, reduced, isGenerating, isVerifying, mode, connectionCode, pulse]);
 
   // Countdown timer for code expiry
   useEffect(() => {
@@ -355,23 +349,19 @@ export default function ConnectModal({
     <Modal
       visible={visible}
       transparent={true}
-      animationType="slide"
+      animationType="none"
       onRequestClose={onClose}
     >
-      <View style={styles.overlay}>
-        <Animated.View
-          style={[
-            styles.sheet,
-            { paddingBottom: insets.bottom + 16, opacity: fadeAnim },
-          ]}
-        >
+      <View style={[styles.overlay, { paddingTop: insets.top }]}>
+        <Animated.View entering={reduced ? undefined : FadeIn.duration(230)} style={styles.scrim} />
+        <Animated.View entering={reduced ? undefined : FadeInDown.springify().damping(21).stiffness(200)} style={styles.sheet}>
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
               <View style={styles.headerIcon}>
                 <Users color={Colors.accent.primary} size={20} />
               </View>
-              <View>
+              <View style={{ flex: 1 }}>
                 <Text style={styles.headerTitle}>{t('connectTitle')}</Text>
                 <Text style={styles.headerSubtitle}>{t('connectSubtitle')}</Text>
               </View>
@@ -385,6 +375,13 @@ export default function ConnectModal({
             </TouchableOpacity>
           </View>
 
+          <ScrollView
+            key={mode}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
+          >
           {/* Info banner */}
           <View style={styles.infoBanner}>
             <Zap color={Colors.accent.primary} size={14} />
@@ -401,7 +398,7 @@ export default function ConnectModal({
               activeOpacity={0.8}
             >
               <QrCode
-                color={mode === 'generate' ? '#000' : Colors.dark.textMuted}
+                color={mode === 'generate' ? Colors.accent.primary : Colors.dark.textMuted}
                 size={18}
               />
               <Text
@@ -419,7 +416,7 @@ export default function ConnectModal({
               activeOpacity={0.8}
             >
               <ScanLine
-                color={mode === 'scan' ? '#000' : Colors.dark.textMuted}
+                color={mode === 'scan' ? Colors.accent.primary : Colors.dark.textMuted}
                 size={18}
               />
               <Text
@@ -439,7 +436,9 @@ export default function ConnectModal({
               {!connectionCode && connectState !== 'loading' && (
                 <View style={styles.emptyState}>
                   <View style={styles.emptyIconContainer}>
-                    <QrCode color={Colors.accent.primary} size={48} />
+                    <Image accessible={false} source={require('../assets/images/rooftops.jpg')} style={styles.skyline} />
+                    <LinearGradient colors={[C.dark.surface, 'rgba(10,10,13,0.42)', C.dark.surface]} style={StyleSheet.absoluteFill} />
+                    <QrCode color={Colors.dark.text} size={36} strokeWidth={1.35} />
                   </View>
                   <Text style={styles.emptyTitle}>{t('generateTitle')}</Text>
                   <Text style={styles.emptyText}>
@@ -452,10 +451,13 @@ export default function ConnectModal({
                     activeOpacity={0.8}
                   >
                     {isGenerating ? (
-                      <Text style={styles.generateButtonText}>{t('generating')}</Text>
+                      <>
+                        <Animated.View style={[styles.waitingDot, pulseStyle]} />
+                        <Text style={styles.generateButtonText}>{t('generating')}</Text>
+                      </>
                     ) : (
                       <>
-                        <QrCode color="#000" size={18} />
+                        <QrCode color={C.accent.primary} size={18} />
                         <Text style={styles.generateButtonText}>{t('generateButton')}</Text>
                       </>
                     )}
@@ -482,29 +484,10 @@ export default function ConnectModal({
                     </View>
 
                     <View style={styles.qrImageContainer}>
-                      <Animated.View
-                        style={[
-                          styles.qrPulseRing,
-                          {
-                            opacity: pulseAnim.interpolate({
-                              inputRange: [0, 1],
-                              outputRange: [0, 0.6],
-                            }),
-                            transform: [
-                              {
-                                scale: pulseAnim.interpolate({
-                                  inputRange: [0, 1],
-                                  outputRange: [1, 1.15],
-                                }),
-                              },
-                            ],
-                          },
-                        ]}
-                      />
                       <View style={styles.qrWhiteBg}>
                         <QRCode
                           value={qrPayload}
-                          size={200}
+                          size={qrSize}
                           color={Colors.dark.background}
                           backgroundColor="#FFFFFF"
                         />
@@ -529,7 +512,7 @@ export default function ConnectModal({
                   </View>
 
                   <View style={styles.waitingIndicator}>
-                    <View style={styles.waitingDot} />
+                    <Animated.View style={[styles.waitingDot, pulseStyle]} />
                     <Text style={styles.waitingText}>
                       {t('waitingForScan')}
                     </Text>
@@ -551,7 +534,7 @@ export default function ConnectModal({
                     onPress={generateCode}
                     activeOpacity={0.8}
                   >
-                    <QrCode color="#000" size={18} />
+                    <QrCode color={C.accent.primary} size={18} />
                     <Text style={styles.generateButtonText}>{t('newQr')}</Text>
                   </TouchableOpacity>
                 </View>
@@ -571,7 +554,7 @@ export default function ConnectModal({
               {connectState === 'success' ? (
                 <View style={styles.successState}>
                   <View style={styles.successIconContainer}>
-                    <Check color={Colors.status.success} size={48} />
+                    <Check color={Colors.accent.primary} size={32} />
                   </View>
                   <Text style={styles.successTitle}>{t('connectedTitle')}</Text>
                   <Text style={styles.successText}>
@@ -589,7 +572,7 @@ export default function ConnectModal({
                 </View>
               ) : connectState === 'loading' ? (
                 <View style={styles.verifyingState}>
-                  <View style={styles.verifyingPulse} />
+                  <Animated.View style={[styles.verifyingPulse, pulseStyle]} />
                   <Text style={styles.verifyingTitle}>{t('verifying')}</Text>
                   <Text style={styles.verifyingText}>
                     {t('verifyingSub')}
@@ -722,6 +705,7 @@ export default function ConnectModal({
               {t('connectFooter')}
             </Text>
           </View>
+          </ScrollView>
         </Animated.View>
       </View>
     </Modal>
@@ -733,17 +717,24 @@ const C = Colors;
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.88)',
     justifyContent: 'flex-end',
+  },
+  scrim: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(0,0,0,0.76)',
   },
   sheet: {
     backgroundColor: C.dark.surface,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 560,
+    overflow: 'hidden',
     paddingHorizontal: 20,
     paddingTop: 20,
-    maxHeight: '92%',
-    borderWidth: 1,
+    maxHeight: '96%',
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: C.dark.border,
     borderBottomWidth: 0,
   },
@@ -754,22 +745,20 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   headerLeft: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
   headerIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: C.accent.primaryMuted,
+    width: 24,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     fontFamily: displayFont,
-    fontSize: 18,
-    fontWeight: '800' as const,
+    fontSize: 16,
     color: C.dark.text,
     letterSpacing: 0.3,
   },
@@ -779,84 +768,77 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   closeButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: C.dark.card,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
   infoBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: C.accent.primaryMuted,
-    borderRadius: 12,
-    paddingHorizontal: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: C.dark.borderLight,
     paddingVertical: 12,
     gap: 10,
-    marginBottom: 16,
   },
   infoText: {
     flex: 1,
     fontSize: 13,
-    color: C.dark.text,
-    lineHeight: 18,
+    color: C.dark.textSecondary,
+    lineHeight: 19,
   },
   modeToggle: {
     flexDirection: 'row',
-    backgroundColor: C.dark.card,
-    borderRadius: 14,
-    padding: 4,
-    marginBottom: 20,
-    gap: 4,
+    marginBottom: 16,
+    gap: 8,
   },
   modeButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: 10,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderColor: C.dark.borderLight,
     gap: 8,
   },
   modeButtonActive: {
-    backgroundColor: C.accent.primary,
+    borderColor: C.accent.primary,
   },
   modeButtonText: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: 14,
-    fontWeight: '700' as const,
+    fontWeight: '600',
     color: C.dark.textMuted,
   },
   modeButtonTextActive: {
-    color: '#000',
+    color: C.dark.text,
   },
 
   // Generate mode
   generateContent: {
     alignItems: 'center',
-    minHeight: 360,
+    minHeight: 300,
   },
   emptyState: {
     alignItems: 'center',
-    paddingVertical: 24,
-    flex: 1,
+    width: '100%',
+    paddingBottom: 24,
     justifyContent: 'center',
   },
   emptyIconContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 24,
-    backgroundColor: C.accent.primaryMuted,
+    width: '100%',
+    height: 130,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(245,158,11,0.2)',
+    marginBottom: 14,
   },
+  skyline: { position: 'absolute', width: '100%', height: '100%', borderRadius: 10 },
   emptyTitle: {
-    fontFamily: displayFont,
-    fontSize: 20,
-    fontWeight: '800' as const,
+    textAlign: 'center',
+    fontSize: 18,
+    fontWeight: '500',
     color: C.dark.text,
     marginBottom: 10,
   },
@@ -872,16 +854,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: C.accent.primary,
-    paddingVertical: 16,
+    borderWidth: 1.25,
+    borderColor: C.accent.primary,
+    paddingVertical: 14,
+    width: '100%',
     paddingHorizontal: 28,
     borderRadius: 14,
     gap: 8,
   },
   generateButtonText: {
     fontSize: 15,
-    fontWeight: '700' as const,
-    color: '#000',
+    fontWeight: '600',
+    color: C.accent.primary,
+    flexShrink: 1,
+    textAlign: 'center',
     letterSpacing: 0.3,
   },
 
@@ -891,13 +877,9 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   qrCard: {
-    backgroundColor: C.dark.card,
-    borderRadius: 20,
-    padding: 20,
+    paddingTop: 4,
     alignItems: 'center',
     width: '100%',
-    borderWidth: 1,
-    borderColor: C.dark.border,
   },
   qrCardHeader: {
     flexDirection: 'row',
@@ -906,6 +888,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   qrTimer: {
+    fontVariant: ['tabular-nums'],
     fontSize: 13,
     fontWeight: '600' as const,
     color: C.dark.textMuted,
@@ -918,39 +901,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 16,
   },
-  qrPulseRing: {
-    position: 'absolute',
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    borderWidth: 2,
-    borderColor: C.accent.primary,
-  },
   qrWhiteBg: {
-    padding: 12,
+    padding: 24,
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 10,
   },
   codeDisplayRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: C.dark.cardElevated,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 12,
+    paddingVertical: 4,
   },
   codeLabel: {
     fontSize: 11,
-    fontWeight: '700' as const,
+    fontWeight: '600',
     color: C.dark.textMuted,
     letterSpacing: 2,
   },
   codeValue: {
-    fontSize: 22,
-    fontWeight: '900' as const,
-    color: C.accent.primary,
-    letterSpacing: 4,
+    fontSize: 18,
+    fontWeight: '500',
+    color: C.dark.text,
+    letterSpacing: 3,
   },
   qrActions: {
     flexDirection: 'row',
@@ -961,7 +933,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: C.dark.card,
     paddingVertical: 12,
     paddingHorizontal: 18,
     borderRadius: 12,
@@ -977,7 +948,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginTop: 20,
+    marginTop: 14,
+    marginBottom: 12,
   },
   waitingDot: {
     width: 8,
@@ -986,6 +958,7 @@ const styles = StyleSheet.create({
     backgroundColor: C.accent.primary,
   },
   waitingText: {
+    flexShrink: 1,
     fontSize: 13,
     color: C.dark.textSecondary,
     fontWeight: '500' as const,
@@ -993,6 +966,7 @@ const styles = StyleSheet.create({
 
   // Expired
   expiredState: {
+    width: '100%',
     alignItems: 'center',
     paddingVertical: 32,
   },
@@ -1000,15 +974,15 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 20,
-    backgroundColor: C.status.dangerMuted,
+    backgroundColor: C.dark.background,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 18,
   },
   expiredTitle: {
-    fontFamily: displayFont,
+    textAlign: 'center',
     fontSize: 18,
-    fontWeight: '800' as const,
+    fontWeight: '500',
     color: C.dark.text,
     marginBottom: 8,
   },
@@ -1023,16 +997,16 @@ const styles = StyleSheet.create({
 
   // Scan mode
   scanContent: {
-    minHeight: 360,
+    minHeight: 300,
   },
   cameraContainer: {
-    flex: 1,
+    flexGrow: 1,
   },
   cameraWrapper: {
     position: 'relative',
     borderRadius: 20,
     overflow: 'hidden',
-    height: 300,
+    height: 260,
     marginBottom: 16,
     borderWidth: 1,
     borderColor: C.dark.border,
@@ -1063,29 +1037,29 @@ const styles = StyleSheet.create({
   scanCornerTL: {
     top: 0,
     left: 0,
-    borderTopWidth: 3,
-    borderLeftWidth: 3,
+    borderTopWidth: 2,
+    borderLeftWidth: 2,
     borderTopLeftRadius: 8,
   },
   scanCornerTR: {
     top: 0,
     right: 0,
-    borderTopWidth: 3,
-    borderRightWidth: 3,
+    borderTopWidth: 2,
+    borderRightWidth: 2,
     borderTopRightRadius: 8,
   },
   scanCornerBL: {
     bottom: 0,
     left: 0,
-    borderBottomWidth: 3,
-    borderLeftWidth: 3,
+    borderBottomWidth: 2,
+    borderLeftWidth: 2,
     borderBottomLeftRadius: 8,
   },
   scanCornerBR: {
     bottom: 0,
     right: 0,
-    borderBottomWidth: 3,
-    borderRightWidth: 3,
+    borderBottomWidth: 2,
+    borderRightWidth: 2,
     borderBottomRightRadius: 8,
   },
   scanInstructions: {
@@ -1093,12 +1067,13 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   scanInstructionsTitle: {
-    fontFamily: displayFont,
+    textAlign: 'center',
     fontSize: 15,
-    fontWeight: '700' as const,
+    fontWeight: '600',
     color: C.dark.text,
   },
   scanInstructionsText: {
+    textAlign: 'center',
     fontSize: 13,
     color: C.dark.textSecondary,
   },
@@ -1106,7 +1081,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: C.status.dangerMuted,
+    backgroundColor: C.dark.background,
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -1115,7 +1090,7 @@ const styles = StyleSheet.create({
   scanErrorText: {
     flex: 1,
     fontSize: 13,
-    color: C.status.danger,
+    color: C.dark.textSecondary,
     fontWeight: '500' as const,
   },
 
@@ -1127,7 +1102,7 @@ const styles = StyleSheet.create({
     borderTopColor: C.dark.border,
   },
   manualEntryTitle: {
-    fontFamily: displayFont,
+    letterSpacing: 1,
     fontSize: 13,
     color: C.dark.textMuted,
     textAlign: 'center' as const,
@@ -1146,35 +1121,39 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     fontSize: 18,
-    fontWeight: '800' as const,
+    fontWeight: '500',
     color: C.dark.text,
     letterSpacing: 4,
     textAlign: 'center' as const,
   },
   manualEntryButton: {
-    backgroundColor: C.accent.primary,
+    maxWidth: '48%',
+    borderWidth: 1.25,
+    borderColor: C.accent.primary,
     borderRadius: 12,
-    paddingHorizontal: 20,
+    paddingHorizontal: 14,
     justifyContent: 'center' as const,
   },
   manualEntryButtonText: {
     fontSize: 14,
-    fontWeight: '700' as const,
-    color: '#000',
+    fontWeight: '600',
+    color: C.accent.primary,
+    flexShrink: 1,
+    textAlign: 'center',
   },
 
   // Permission state
   permissionState: {
     alignItems: 'center',
     paddingVertical: 32,
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
   },
   permissionIconContainer: {
     width: 72,
     height: 72,
     borderRadius: 22,
-    backgroundColor: C.accent.primaryMuted,
+    backgroundColor: C.dark.background,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 18,
@@ -1182,9 +1161,9 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(245,158,11,0.2)',
   },
   permissionTitle: {
-    fontFamily: displayFont,
+    textAlign: 'center',
     fontSize: 18,
-    fontWeight: '800' as const,
+    fontWeight: '500',
     color: C.dark.text,
     marginBottom: 8,
   },
@@ -1209,25 +1188,25 @@ const styles = StyleSheet.create({
   successState: {
     alignItems: 'center',
     paddingVertical: 32,
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
   },
   successIconContainer: {
     width: 80,
     height: 80,
     borderRadius: 28,
-    backgroundColor: C.status.successMuted,
+    backgroundColor: C.dark.background,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 22,
     borderWidth: 1,
-    borderColor: 'rgba(16,185,129,0.25)',
+    borderColor: C.dark.borderLight,
   },
   successTitle: {
-    fontFamily: displayFont,
-    fontSize: 24,
-    fontWeight: '900' as const,
-    color: C.status.success,
+    textAlign: 'center',
+    fontSize: 18,
+    fontWeight: '600',
+    color: C.dark.text,
     marginBottom: 10,
     letterSpacing: 0.5,
   },
@@ -1240,29 +1219,34 @@ const styles = StyleSheet.create({
     marginBottom: 28,
   },
   successButton: {
-    backgroundColor: C.accent.primary,
-    paddingVertical: 16,
+    borderWidth: 1.25,
+    borderColor: C.accent.primary,
+    paddingVertical: 14,
+    width: '100%',
+    alignItems: 'center',
     paddingHorizontal: 32,
     borderRadius: 14,
   },
   successButtonText: {
     fontSize: 15,
-    fontWeight: '700' as const,
-    color: '#000',
+    fontWeight: '600',
+    color: C.accent.primary,
+    flexShrink: 1,
+    textAlign: 'center',
   },
 
   // Duplicate connection state
   duplicateState: {
     alignItems: 'center',
     paddingVertical: 32,
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
   },
   duplicateIconContainer: {
     width: 80,
     height: 80,
     borderRadius: 28,
-    backgroundColor: C.accent.primaryMuted,
+    backgroundColor: C.dark.background,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 22,
@@ -1270,10 +1254,10 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(245,158,11,0.25)',
   },
   duplicateTitle: {
-    fontFamily: displayFont,
-    fontSize: 22,
-    fontWeight: '900' as const,
-    color: C.accent.primary,
+    textAlign: 'center',
+    fontSize: 18,
+    fontWeight: '600',
+    color: C.dark.text,
     marginBottom: 10,
     letterSpacing: 0.5,
   },
@@ -1290,22 +1274,20 @@ const styles = StyleSheet.create({
   verifyingState: {
     alignItems: 'center',
     paddingVertical: 48,
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
   },
   verifyingPulse: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: C.accent.primaryMuted,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: C.accent.primary,
     marginBottom: 20,
-    borderWidth: 2,
-    borderColor: C.accent.primary,
   },
   verifyingTitle: {
-    fontFamily: displayFont,
+    textAlign: 'center',
     fontSize: 17,
-    fontWeight: '700' as const,
+    fontWeight: '600',
     color: C.dark.text,
     marginBottom: 8,
   },
@@ -1319,7 +1301,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: C.status.dangerMuted,
+    backgroundColor: C.dark.background,
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -1328,7 +1310,7 @@ const styles = StyleSheet.create({
   errorText: {
     flex: 1,
     fontSize: 13,
-    color: C.status.danger,
+    color: C.dark.textSecondary,
     fontWeight: '500' as const,
   },
 
@@ -1344,6 +1326,8 @@ const styles = StyleSheet.create({
     borderTopColor: C.dark.border,
   },
   footerText: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: 12,
     color: C.dark.textMuted,
     fontWeight: '500' as const,

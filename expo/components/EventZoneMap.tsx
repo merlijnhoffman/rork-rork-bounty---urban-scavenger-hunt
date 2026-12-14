@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View, Text, ActivityIndicator } from 'react-native';
+import { StyleSheet, View, Text } from 'react-native';
 import { MapPin, Target } from 'lucide-react-native';
 import Colors from '@/constants/colors';
 
@@ -8,7 +8,7 @@ interface EventZoneMapProps {
   centerLongitude: number;
   radiusMeters: number;
   zoneName?: string;
-  /** Live bounty position — when provided, renders a pulsing target marker */
+  /** Live bounty position — when provided, renders a stationary signal at the reported position */
   bountyLatitude?: number | null;
   bountyLongitude?: number | null;
   /** Whether the bounty is actively broadcasting (affects marker styling) */
@@ -147,7 +147,11 @@ export default function EventZoneMap({
         <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
         <style>
           body { margin: 0; padding: 0; background: #000; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
-          #map { width: 100%; height: 100vh; }
+          #map { width: 100%; height: 100vh; background: ${Colors.dark.background}; }
+          .leaflet-bar a, .leaflet-bar a:hover, .leaflet-bar a.leaflet-disabled { background: ${Colors.dark.surface}; color: ${Colors.dark.text}; border-color: ${Colors.dark.border}; }
+          .leaflet-bar a.leaflet-disabled { color: ${Colors.dark.textMuted}; }
+          .leaflet-control-zoom { overflow: hidden; }
+          @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
           .leaflet-control-attribution { display: none !important; }
           .map-controls {
             position: absolute;
@@ -159,10 +163,10 @@ export default function EventZoneMap({
             gap: 6px;
           }
           .map-btn {
-            width: 36px;
-            height: 36px;
+            width: 44px;
+            height: 44px;
             border-radius: 50%;
-            background: rgba(0,0,0,0.7);
+            background: rgba(10,10,13,0.9);
             border: 1px solid rgba(255,255,255,0.15);
             cursor: pointer;
             display: flex;
@@ -175,7 +179,10 @@ export default function EventZoneMap({
             transition: background 0.15s;
           }
           .map-btn:hover { background: rgba(0,0,0,0.85); }
-          .map-btn.btn-locate { color: #10B981; }
+          .map-btn.btn-locate { color: ${Colors.dark.text}; }
+          .map-btn:active { background: ${Colors.dark.cardElevated}; }
+          .leaflet-marker-icon.bounty-marker { box-sizing: border-box; border-radius: 50%; border: 1.5px solid currentColor; background: ${Colors.dark.background}; color: ${Colors.dark.textSecondary}; display: grid; place-items: center; }
+          .leaflet-marker-icon.bounty-marker.live { color: ${Colors.accent.teal}; }
         </style>
       </head>
       <body>
@@ -193,7 +200,8 @@ export default function EventZoneMap({
           var ZONE_LNG = ${centerLongitude};
           var ZONE_RAD = ${initialRadius};
 
-          var map = L.map('map', { zoomControl: true, attributionControl: false })
+          var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+          var map = L.map('map', { zoomControl: true, attributionControl: false, zoomAnimation: !reduceMotion.matches, fadeAnimation: !reduceMotion.matches })
             .setView([${centerLatitude}, ${centerLongitude}], 14);
 
           L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
@@ -203,15 +211,15 @@ export default function EventZoneMap({
           var huntCircle = L.circle([${centerLatitude}, ${centerLongitude}], {
             radius: ${initialRadius},
             color: '${AMBER}',
-            weight: 3,
+            weight: 1.5,
             fillColor: '${AMBER}',
-            fillOpacity: 0.15,
+            fillOpacity: 0.08,
           }).addTo(map);
 
           var userMarker = null;
           var userIcon = L.divIcon({
             className: 'user-marker',
-            html: '<div style="width:14px;height:14px;border-radius:50%;background:#10B981;border:3px solid #FFF;box-shadow:0 0 8px rgba(16,185,129,0.6);"></div>',
+            html: '<div style="box-sizing:border-box;width:14px;height:14px;border-radius:50%;background:${Colors.accent.teal};border:2px solid #FFF;"></div>',
             iconSize: [14, 14],
             iconAnchor: [7, 7],
           });
@@ -225,7 +233,7 @@ export default function EventZoneMap({
             var startRadius = huntCircle.getRadius();
             var startTime = performance.now();
             function step(now) {
-              var t = Math.min(1, (now - startTime) / duration);
+              var t = reduceMotion.matches ? 1 : Math.min(1, (now - startTime) / duration);
               var e = easeInOut(t);
               var lat = startLatLng.lat + (targetLat - startLatLng.lat) * e;
               var lng = startLatLng.lng + (targetLng - startLatLng.lng) * e;
@@ -243,13 +251,13 @@ export default function EventZoneMap({
           // --- Center buttons ---
           document.getElementById('btnCenterZone').addEventListener('click', function() {
             var d = Math.max(0.005, (ZONE_RAD / 50000) * 2);
-            map.flyTo([ZONE_LAT, ZONE_LNG], Math.max(13, map.getZoom()), { duration: 0.6 });
+            map.flyTo([ZONE_LAT, ZONE_LNG], Math.max(13, map.getZoom()), { animate: !reduceMotion.matches, duration: 0.6 });
           });
 
           document.getElementById('btnCenterUser').addEventListener('click', function() {
             if (navigator.geolocation) {
               navigator.geolocation.getCurrentPosition(function(pos) {
-                map.flyTo([pos.coords.latitude, pos.coords.longitude], Math.max(14, map.getZoom()), { duration: 0.6 });
+                map.flyTo([pos.coords.latitude, pos.coords.longitude], Math.max(14, map.getZoom()), { animate: !reduceMotion.matches, duration: 0.6 });
               });
             }
           });
@@ -257,14 +265,14 @@ export default function EventZoneMap({
           // --- Bounty marker ---
           var bountyMarker = null;
           var bountyIconActive = L.divIcon({
-            className: 'bounty-marker',
-            html: '<div style="width:32px;height:32px;border-radius:50%;background:rgba(239,68,68,0.9);border:2px solid #FFF;display:flex;align-items:center;justify-content:center;box-shadow:0 0 12px rgba(239,68,68,0.7);"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 16.1C1 15.2 0 11.8 0 7.6c0-1.3.1-2.5.3-3.7L4.9 16.1z"/><path d="M5 5.5c0 1.6 1.4 2.9 3.1 2.9s3.1-1.3 3.1-2.9c0-1.6-1.4-2.9-3.1-2.9S5 3.9 5 5.5z"/><path d="M12.9 5.5c0 1.6 1.4 2.9 3.1 2.9s3.1-1.3 3.1-2.9c0-1.6-1.4-2.9-3.1-2.9s-3.1 1.3-3.1 2.9z"/><path d="M12.1 19.5c0-3.1 2.5-5.6 5.6-5.6s5.6 2.5 5.6 5.6H12.1z"/><path d="M5 11.5c0 2.8 2.2 5 5 5s5-2.2 5-5"/></svg></div>',
+            className: 'bounty-marker live',
+            html: '<svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="9" r="2"/><path d="M8 22l4-11 4 11M7 5q-3 4 0 8M17 5q3 4 0 8M4 2q-6 7 0 14M20 2q6 7 0 14"/></svg>',
             iconSize: [32, 32],
             iconAnchor: [16, 16],
           });
           var bountyIconIdle = L.divIcon({
             className: 'bounty-marker',
-            html: '<div style="width:28px;height:28px;border-radius:50%;background:rgba(107,114,128,0.85);border:2px solid rgba(255,255,255,0.6);display:flex;align-items:center;justify-content:center;"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 16.1C1 15.2 0 11.8 0 7.6c0-1.3.1-2.5.3-3.7L4.9 16.1z"/><path d="M5 5.5c0 1.6 1.4 2.9 3.1 2.9s3.1-1.3 3.1-2.9c0-1.6-1.4-2.9-3.1-2.9S5 3.9 5 5.5z"/></svg></div>',
+            html: '<svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="9" r="2"/><path d="M8 22l4-11 4 11M7 5q-3 4 0 8M17 5q3 4 0 8"/></svg>',
             iconSize: [28, 28],
             iconAnchor: [14, 14],
           });
@@ -306,14 +314,14 @@ export default function EventZoneMap({
       <View style={styles.mapWrapper}>
         {!mapLoaded ? (
           <View style={styles.loading}>
-            <ActivityIndicator size="large" color={AMBER} />
+            <View style={styles.loadingDot} />
             <Text style={styles.loadingText}>Loading zone...</Text>
           </View>
         ) : (
           <iframe
             ref={iframeRef}
             src={mapDataUri}
-            style={{ width: '100%', height: '100%', border: 'none', borderRadius: 14 } as any}
+            style={{ width: '100%', height: '100%', border: 'none', borderRadius: 10 } as any}
             title="Event Zone Map"
           />
         )}
@@ -338,16 +346,13 @@ export default function EventZoneMap({
 const C = Colors;
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: C.dark.card,
-    borderRadius: 16,
-    borderWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: C.dark.border,
-    padding: 10,
-    gap: 10,
+    gap: 4,
   },
   mapWrapper: {
     height: 240,
-    borderRadius: 14,
+    borderRadius: 10,
     overflow: 'hidden',
     backgroundColor: C.dark.background,
   },
@@ -357,8 +362,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
   },
+  loadingDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: AMBER },
   loadingText: {
-    color: C.accent.primary,
+    color: C.dark.textSecondary,
     fontSize: 13,
     fontWeight: '600' as const,
   },
@@ -370,23 +376,22 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    backgroundColor: C.dark.surface,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 10,
+    paddingHorizontal: 4,
+    paddingVertical: 10,
     gap: 6,
   },
   statLabel: {
     fontSize: 11,
-    color: C.dark.textMuted,
-    fontWeight: '600' as const,
+    color: C.dark.textSecondary,
+    flexShrink: 1,
+    fontWeight: '500' as const,
     textTransform: 'uppercase' as const,
     letterSpacing: 0.5,
   },
   statValue: {
     fontSize: 13,
-    color: C.accent.primary,
-    fontWeight: '800' as const,
-    marginLeft: 'auto' as const,
+    color: C.dark.text,
+    fontWeight: '500' as const,
+    fontVariant: ['tabular-nums'],
   },
 });

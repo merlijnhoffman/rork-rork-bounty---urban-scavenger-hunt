@@ -3,9 +3,8 @@ import {
   StyleSheet,
   Text,
   View,
-  TouchableOpacity,
+  Image,
   ScrollView,
-  Animated,
   Alert,
   TextInput,
   Platform,
@@ -13,6 +12,8 @@ import {
   Modal,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { NightPress as TouchableOpacity } from '@/components/NightPress';
+import Animated, { cancelAnimation, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
 import * as Haptics from 'expo-haptics';
@@ -104,7 +105,11 @@ export default function BountyModeScreen() {
   // Stable ref so the realtime effect doesn't re-run on every query re-render
   const winnerRefetchRef = useRef<(() => void) | null>(null);
 
-  const pulseAnim = useRef(new Animated.Value(0.3)).current;
+  const reduced = useReducedMotion();
+  const pulse = useSharedValue(1);
+  const pulseStyle = useAnimatedStyle(() => ({ opacity: pulse.value }));
+  const glow = useSharedValue(0);
+  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
   const watchSubRef = useRef<Location.LocationSubscription | null>(null);
   const isBroadcastingRef = useRef<boolean>(false);
   const accessCodeRef = useRef<string>('');
@@ -137,27 +142,18 @@ export default function BountyModeScreen() {
 
   // Pulse animation when live
   useEffect(() => {
-    if (broadcastState === 'live') {
-      const loop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(pulseAnim, {
-            toValue: 1,
-            duration: 1000,
-            useNativeDriver: true,
-          }),
-          Animated.timing(pulseAnim, {
-            toValue: 0.3,
-            duration: 1000,
-            useNativeDriver: true,
-          }),
-        ])
-      );
-      loop.start();
-      return () => loop.stop();
-    } else {
-      pulseAnim.setValue(0.3);
-    }
-  }, [broadcastState, pulseAnim]);
+    pulse.value = 1;
+    if (reduced || broadcastState !== 'live') return;
+    pulse.value = withRepeat(withTiming(0.5, { duration: 1450 }), -1, true);
+    return () => cancelAnimation(pulse);
+  }, [broadcastState, pulse, reduced]);
+
+  useEffect(() => {
+    glow.value = 0;
+    if (reduced || winnerScanState !== 'success' || !showWinnerScanner) return;
+    glow.value = withSequence(withTiming(1, { duration: 420 }), withTiming(0, { duration: 1050 }));
+    return () => cancelAnimation(glow);
+  }, [winnerScanState, showWinnerScanner, reduced, glow]);
 
   // Fetch the event's bounty_access_code (if admin pre-assigned it, show a hint)
   const codeQuery = useQuery({
@@ -775,11 +771,7 @@ export default function BountyModeScreen() {
   }, [isLive, declaredWinner, cameraPermission, requestCameraPermission]);
 
   return (
-    <View style={styles.container}>
-      <LinearGradient
-        colors={[C.gradient.backgroundStart, C.gradient.backgroundEnd]}
-        style={styles.gradient}
-      >
+    <Animated.View entering={reduced ? undefined : FadeIn.duration(350)} style={styles.container}>
         {/* Header */}
         <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
           <TouchableOpacity
@@ -810,7 +802,7 @@ export default function BountyModeScreen() {
             <ArrowLeft color={C.dark.text} size={24} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>{t('bountyModeTitle')}</Text>
-          <View style={{ width: 24 }} />
+          <View style={{ width: 44 }} />
         </View>
 
         <ScrollView
@@ -819,26 +811,20 @@ export default function BountyModeScreen() {
           showsVerticalScrollIndicator={false}
         >
           {/* Status Banner */}
-          <View
-            style={[
-              styles.statusBanner,
-              isLive && styles.statusBannerLive,
-              hasError && styles.statusBannerError,
-              isStarting && styles.statusBannerStarting,
-              (broadcastState === 'idle' || isPaused) && styles.statusBannerIdle,
-            ]}
-          >
+          <View style={[styles.statusBanner, isLive && styles.statusBannerLive]}>
+            <Image accessible={false} source={require('../assets/images/rooftops.jpg')} style={styles.skyline} />
+            <LinearGradient colors={[C.dark.background, 'rgba(10,10,13,0.15)', 'rgba(10,10,13,0.82)', C.dark.background]} locations={[0, 0.3, 0.72, 1]} style={StyleSheet.absoluteFill} />
             <View style={styles.statusIconRow}>
               {isLive ? (
-                <Animated.View style={{ opacity: pulseAnim }}>
-                  <RadioTower color={C.status.success} size={28} />
+                <Animated.View style={pulseStyle}>
+                  <RadioTower color={C.accent.teal} size={21} />
                 </Animated.View>
               ) : isStarting ? (
-                <Activity color={C.accent.primary} size={28} />
+                <Activity color={C.accent.primary} size={21} />
               ) : hasError ? (
-                <AlertCircle color={C.status.danger} size={28} />
+                <AlertCircle color={C.status.danger} size={21} />
               ) : (
-                <Radio color={C.dark.textMuted} size={28} />
+                <Radio color={C.dark.textMuted} size={21} />
               )}
               <Text
                 style={[
@@ -875,7 +861,7 @@ export default function BountyModeScreen() {
           {isLive && showOutsideAlert && isOutsideZone && (
             <Animated.View style={[styles.zoneAlertBanner]}>
               <View style={styles.zoneAlertIconRow}>
-                <Animated.View style={{ opacity: pulseAnim }}>
+                <Animated.View style={pulseStyle}>
                   <AlertCircle color={C.status.danger} size={24} />
                 </Animated.View>
                 <Text style={styles.zoneAlertTitle}>{t('leftZoneTitle')}</Text>
@@ -1018,10 +1004,11 @@ export default function BountyModeScreen() {
               ) : (
                 <TouchableOpacity
                   style={styles.declareWinnerButton}
+                  haptic={false}
                   onPress={openWinnerScanner}
                   activeOpacity={0.8}
                 >
-                  <ScanLine color="#000" size={20} />
+                  <ScanLine color={C.accent.primary} size={20} />
                   <Text style={styles.declareWinnerButtonText}>{t('scanWinnerQr')}</Text>
                 </TouchableOpacity>
               )}
@@ -1074,7 +1061,7 @@ export default function BountyModeScreen() {
           {/* Anti-Cheat Info */}
           <View style={styles.section}>
             <View style={styles.infoCard}>
-              <Shield color={C.accent.teal} size={20} />
+              <Shield color={C.dark.textMuted} size={17} />
               <Text style={styles.infoTitle}>{t('howItWorksTitle')}</Text>
               <Text style={styles.infoText}>
                 {t('howItWorksText', { seconds: UPDATE_INTERVAL_MS / 1000 })}
@@ -1088,6 +1075,7 @@ export default function BountyModeScreen() {
           {isLive || isStarting ? (
             <TouchableOpacity
               style={[styles.actionButton, styles.stopButton, isStarting && styles.actionButtonDisabled]}
+              haptic={false}
               onPress={stopBroadcast}
               disabled={isStarting}
               activeOpacity={0.8}
@@ -1100,24 +1088,24 @@ export default function BountyModeScreen() {
           ) : (
             <TouchableOpacity
               style={[styles.actionButton, styles.startButton, !accessCode.trim() && styles.actionButtonDisabled]}
+              haptic={false}
               onPress={startBroadcast}
               disabled={!accessCode.trim() || isStarting}
               activeOpacity={0.8}
             >
-              <RadioTower color="#000" size={20} />
+              <RadioTower color={C.accent.primary} size={20} />
               <Text style={styles.startButtonText}>
                 {isPaused ? t('resumeBroadcasting') : t('startBroadcasting')}
               </Text>
             </TouchableOpacity>
           )}
         </View>
-      </LinearGradient>
 
       {/* Winner Scanner Modal — full-screen camera */}
       <Modal
         visible={showWinnerScanner}
         transparent={true}
-        animationType="slide"
+        animationType={reduced ? 'none' : 'fade'}
         onRequestClose={() => setShowWinnerScanner(false)}
       >
         <View style={styles.winnerScannerRoot}>
@@ -1139,6 +1127,12 @@ export default function BountyModeScreen() {
             winnerScanState === 'verifying' ||
             !cameraPermission?.granted) && (
             <View style={styles.winnerScannerDimmer} />
+          )}
+
+          {winnerScanState === 'success' && (
+            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, glowStyle]}>
+              <LinearGradient colors={['transparent', C.accent.primaryMuted, 'transparent']} style={StyleSheet.absoluteFill} />
+            </Animated.View>
           )}
 
           {/* Top bar — close button + title */}
@@ -1177,7 +1171,7 @@ export default function BountyModeScreen() {
             {winnerScanState === 'success' ? (
               <View style={styles.winnerSuccessState}>
                 <View style={styles.winnerSuccessIcon}>
-                  <Crown color={C.status.success} size={48} />
+                  <Crown color={C.accent.primary} size={32} />
                 </View>
                 <Text style={styles.winnerSuccessTitle}>{t('winnerDeclaredTitle')}</Text>
                 <Text style={styles.winnerSuccessText} numberOfLines={2}>
@@ -1243,7 +1237,7 @@ export default function BountyModeScreen() {
           </View>
         </View>
       </Modal>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -1252,9 +1246,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: C.dark.background,
   },
-  gradient: {
-    flex: 1,
-  },
+  skyline: { position: 'absolute', width: '100%', height: '100%', top: 0, left: 0 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1263,47 +1255,34 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: C.dark.card,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     fontFamily: displayFont,
-    fontSize: 17,
-    fontWeight: '800' as const,
+    fontSize: 15,
+    textAlign: 'center',
+    flexShrink: 1,
     color: C.dark.text,
-    letterSpacing: 0.5,
+    letterSpacing: 1.5,
   },
   scrollContainer: {
     flex: 1,
-    paddingHorizontal: 16,
+    paddingHorizontal: 22,
   },
   // Status Banner
   statusBanner: {
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 20,
-    marginTop: 8,
-    borderWidth: 1,
+    marginHorizontal: -22,
+    paddingHorizontal: 22,
+    paddingTop: 126,
+    paddingBottom: 8,
+    marginBottom: 24,
+    overflow: 'hidden',
   },
   statusBannerLive: {
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    borderColor: 'rgba(16, 185, 129, 0.3)',
-  },
-  statusBannerError: {
-    backgroundColor: 'rgba(239, 68, 68, 0.10)',
-    borderColor: 'rgba(239, 68, 68, 0.3)',
-  },
-  statusBannerStarting: {
-    backgroundColor: C.accent.primaryMuted,
-    borderColor: 'rgba(245, 158, 11, 0.3)',
-  },
-  statusBannerIdle: {
-    backgroundColor: C.dark.card,
-    borderColor: C.dark.border,
+    paddingTop: 70,
   },
   statusIconRow: {
     flexDirection: 'row',
@@ -1312,48 +1291,51 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   statusText: {
-    fontSize: 16,
-    fontWeight: '900' as const,
-    color: C.dark.textMuted,
-    letterSpacing: 1.5,
+    fontSize: 14,
+    flexShrink: 1,
+    fontWeight: '500',
+    color: C.dark.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 2,
   },
   statusTextLive: {
-    color: C.status.success,
+    color: C.dark.text,
   },
   statusTextError: {
-    color: C.status.danger,
+    color: C.dark.text,
   },
   statusSubtext: {
-    fontSize: 13,
+    fontSize: 14,
     color: C.dark.textSecondary,
-    lineHeight: 18,
+    lineHeight: 21,
   },
   // Section
   section: {
-    marginBottom: 20,
+    marginBottom: 26,
   },
   sectionLabel: {
     fontSize: 11,
-    fontWeight: '800' as const,
-    color: C.dark.textMuted,
-    letterSpacing: 1.5,
+    fontWeight: '500',
+    textTransform: 'uppercase',
+    color: C.dark.textSecondary,
+    letterSpacing: 2,
     marginBottom: 10,
   },
   // Code Input
   codeInputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: C.dark.card,
-    borderRadius: 12,
+    backgroundColor: C.dark.surface,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: C.dark.border,
+    borderColor: C.dark.borderLight,
     paddingHorizontal: 12,
     height: 52,
   },
   codeInput: {
     flex: 1,
     fontSize: 16,
-    fontWeight: '700' as const,
+    fontWeight: '500',
     color: C.dark.text,
     letterSpacing: 1,
     paddingVertical: 0,
@@ -1372,13 +1354,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: C.accent.primaryMuted,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    marginTop: 12,
+    alignSelf: 'flex-start',
+    paddingVertical: 12,
+    marginTop: 4,
   },
   prefillText: {
+    flexShrink: 1,
     fontSize: 12,
     fontWeight: '600' as const,
     color: C.accent.primary,
@@ -1391,10 +1372,9 @@ const styles = StyleSheet.create({
   },
   // Zone boundary alert banner
   zoneAlertBanner: {
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: 'rgba(239, 68, 68, 0.5)',
+    backgroundColor: C.dark.surface,
+    borderLeftWidth: 2,
+    borderColor: C.status.danger,
     padding: 18,
     marginBottom: 16,
     marginTop: 4,
@@ -1406,9 +1386,9 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   zoneAlertTitle: {
-    fontFamily: displayFont,
+    flexShrink: 1,
     fontSize: 14,
-    fontWeight: '900' as const,
+    fontWeight: '600',
     color: C.status.danger,
     letterSpacing: 1,
   },
@@ -1422,10 +1402,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
+    backgroundColor: C.dark.surface,
+    borderLeftWidth: 2,
+    borderColor: C.accent.teal,
     paddingHorizontal: 14,
     paddingVertical: 12,
     marginBottom: 16,
@@ -1439,11 +1418,9 @@ const styles = StyleSheet.create({
   },
   // Coords card
   coordsCard: {
-    backgroundColor: C.dark.card,
-    borderRadius: 14,
-    borderWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: C.dark.border,
-    padding: 16,
+    paddingTop: 12,
     gap: 12,
   },
   coordsRow: {
@@ -1452,22 +1429,23 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   coordsText: {
+    fontVariant: ['tabular-nums'],
+    flexShrink: 1,
     fontSize: 15,
-    fontWeight: '700' as const,
+    fontWeight: '500',
     color: C.dark.text,
     letterSpacing: 0.5,
   },
   coordsSubtext: {
+    flexShrink: 1,
     fontSize: 13,
     color: C.dark.textSecondary,
   },
   // Event card
   eventCard: {
-    backgroundColor: C.dark.card,
-    borderRadius: 14,
-    borderWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: C.dark.border,
-    padding: 16,
+    paddingTop: 12,
   },
   eventRow: {
     flexDirection: 'row',
@@ -1481,14 +1459,14 @@ const styles = StyleSheet.create({
   },
   eventValue: {
     fontSize: 14,
-    fontWeight: '700' as const,
+    fontWeight: '500',
     color: C.dark.text,
   },
   eventValueLive: {
-    color: C.status.success,
+    color: C.dark.text,
   },
   eventDivider: {
-    height: 1,
+    height: StyleSheet.hairlineWidth,
     backgroundColor: C.dark.border,
     marginVertical: 8,
   },
@@ -1504,23 +1482,22 @@ const styles = StyleSheet.create({
     backgroundColor: C.dark.textMuted,
   },
   eventStatusDotLive: {
-    backgroundColor: C.status.success,
+    backgroundColor: C.accent.teal,
   },
   eventStatusDotCompleted: {
-    backgroundColor: C.status.danger,
+    backgroundColor: C.dark.textMuted,
   },
   // Info card
   infoCard: {
-    backgroundColor: C.accent.tealMuted,
-    borderRadius: 14,
-    padding: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: C.dark.border,
+    paddingTop: 18,
     gap: 6,
   },
   infoTitle: {
-    fontFamily: displayFont,
     fontSize: 14,
-    fontWeight: '700' as const,
-    color: C.accent.teal,
+    fontWeight: '500',
+    color: C.dark.text,
   },
   infoText: {
     fontSize: 12,
@@ -1529,10 +1506,10 @@ const styles = StyleSheet.create({
   },
   // Bottom bar
   bottomBar: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    backgroundColor: C.dark.surface,
-    borderTopWidth: 1,
+    paddingHorizontal: 22,
+    paddingTop: 14,
+    backgroundColor: C.dark.background,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: C.dark.border,
   },
   actionButton: {
@@ -1544,23 +1521,29 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   startButton: {
-    backgroundColor: C.accent.primary,
+    borderWidth: 1.25,
+    borderColor: C.accent.primary,
   },
   stopButton: {
-    backgroundColor: C.status.danger,
+    borderWidth: 1,
+    borderColor: C.status.danger,
   },
   actionButtonDisabled: {
     opacity: 0.5,
   },
   startButtonText: {
     fontSize: 15,
-    fontWeight: '800' as const,
-    color: '#000',
+    fontWeight: '600',
+    color: C.accent.primary,
+    flexShrink: 1,
+    textAlign: 'center',
     letterSpacing: 0.5,
   },
   stopButtonText: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: 15,
-    fontWeight: '800' as const,
+    fontWeight: '600',
     color: '#FFF',
     letterSpacing: 0.5,
   },
@@ -1570,14 +1553,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    backgroundColor: C.accent.primary,
+    borderWidth: 1.25,
+    borderColor: C.accent.primary,
     paddingVertical: 16,
     borderRadius: 14,
   },
   declareWinnerButtonText: {
     fontSize: 15,
-    fontWeight: '800' as const,
-    color: '#000',
+    fontWeight: '600',
+    color: C.accent.primary,
+    flexShrink: 1,
+    textAlign: 'center',
     letterSpacing: 0.3,
   },
   declareHelperText: {
@@ -1587,11 +1573,10 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   winnerDeclaredCard: {
-    backgroundColor: C.accent.primaryMuted,
-    borderRadius: 14,
+    backgroundColor: C.dark.surface,
     padding: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(245,158,11,0.3)',
+    borderLeftWidth: 2,
+    borderColor: C.accent.primary,
     alignItems: 'center',
     gap: 8,
   },
@@ -1601,14 +1586,14 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   winnerDeclaredTitle: {
-    fontFamily: displayFont,
+    flexShrink: 1,
     fontSize: 17,
-    fontWeight: '800' as const,
+    fontWeight: '600',
     color: C.accent.primary,
   },
   winnerDeclaredEmail: {
     fontSize: 14,
-    fontWeight: '700' as const,
+    fontWeight: '500',
     color: C.dark.text,
   },
   winnerDeclaredSubtext: {
@@ -1627,6 +1612,7 @@ const styles = StyleSheet.create({
     backgroundColor: C.dark.surface,
   },
   winnerScannerTopBar: {
+    backgroundColor: 'rgba(10,10,13,0.86)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1637,19 +1623,21 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
   winnerScannerTitleContainer: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
   winnerScannerTitle: {
-    fontFamily: displayFont,
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: 16,
-    fontWeight: '700' as const,
+    fontWeight: '500',
     color: '#FFFFFF',
     letterSpacing: 0.3,
   },
@@ -1668,7 +1656,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: 'rgba(0,0,0,0.65)',
+    backgroundColor: 'rgba(10,10,13,0.94)',
     paddingTop: 20,
     paddingHorizontal: 20,
     borderTopLeftRadius: 24,
@@ -1680,21 +1668,21 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
   },
   winnerSuccessIcon: {
-    width: 80,
-    height: 80,
-    borderRadius: 28,
-    backgroundColor: C.status.successMuted,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: C.dark.surface,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 22,
     borderWidth: 1,
-    borderColor: 'rgba(16,185,129,0.25)',
+    borderColor: C.dark.borderLight,
   },
   winnerSuccessTitle: {
-    fontFamily: displayFont,
-    fontSize: 24,
-    fontWeight: '900' as const,
-    color: C.status.success,
+    textAlign: 'center',
+    fontSize: 18,
+    fontWeight: '600',
+    color: C.dark.text,
     marginBottom: 10,
     letterSpacing: 0.5,
   },
@@ -1711,9 +1699,8 @@ const styles = StyleSheet.create({
     paddingVertical: 24,
   },
   winnerVerifyingTitle: {
-    fontFamily: displayFont,
     fontSize: 17,
-    fontWeight: '700' as const,
+    fontWeight: '500',
     color: C.dark.text,
     marginTop: 16,
     marginBottom: 8,
@@ -1728,9 +1715,8 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
   },
   winnerPermissionTitle: {
-    fontFamily: displayFont,
     fontSize: 18,
-    fontWeight: '800' as const,
+    fontWeight: '600',
     color: C.dark.text,
     marginTop: 18,
     marginBottom: 8,
@@ -1744,15 +1730,18 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   winnerGrantButton: {
-    backgroundColor: C.accent.primary,
+    borderWidth: 1.25,
+    borderColor: C.accent.primary,
     paddingVertical: 14,
     paddingHorizontal: 28,
     borderRadius: 14,
   },
   winnerGrantButtonText: {
     fontSize: 15,
-    fontWeight: '700' as const,
-    color: '#000',
+    fontWeight: '500',
+    color: C.accent.primary,
+    flexShrink: 1,
+    textAlign: 'center',
   },
   winnerSettingsLink: {
     marginTop: 12,
@@ -1767,34 +1756,34 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 32,
     height: 32,
-    borderColor: '#FFFFFF',
+    borderColor: C.accent.primary,
   },
   winnerScanCornerTL: {
     top: 0,
     left: 0,
-    borderTopWidth: 4,
-    borderLeftWidth: 4,
+    borderTopWidth: 2,
+    borderLeftWidth: 2,
     borderTopLeftRadius: 10,
   },
   winnerScanCornerTR: {
     top: 0,
     right: 0,
-    borderTopWidth: 4,
-    borderRightWidth: 4,
+    borderTopWidth: 2,
+    borderRightWidth: 2,
     borderTopRightRadius: 10,
   },
   winnerScanCornerBL: {
     bottom: 0,
     left: 0,
-    borderBottomWidth: 4,
-    borderLeftWidth: 4,
+    borderBottomWidth: 2,
+    borderLeftWidth: 2,
     borderBottomLeftRadius: 10,
   },
   winnerScanCornerBR: {
     bottom: 0,
     right: 0,
-    borderBottomWidth: 4,
-    borderRightWidth: 4,
+    borderBottomWidth: 2,
+    borderRightWidth: 2,
     borderBottomRightRadius: 10,
   },
   winnerScanInstructions: {
@@ -1802,12 +1791,13 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   winnerScanInstructionsTitle: {
-    fontFamily: displayFont,
+    textAlign: 'center',
     fontSize: 15,
-    fontWeight: '700' as const,
+    fontWeight: '500',
     color: C.dark.text,
   },
   winnerScanInstructionsText: {
+    textAlign: 'center',
     fontSize: 13,
     color: C.dark.textSecondary,
   },
@@ -1839,7 +1829,8 @@ const styles = StyleSheet.create({
   },
   winnerFooterText: {
     fontSize: 12,
-    color: 'rgba(255,255,255,0.5)',
+    flexShrink: 1,
+    color: C.dark.textMuted,
     fontWeight: '500' as const,
   },
 });

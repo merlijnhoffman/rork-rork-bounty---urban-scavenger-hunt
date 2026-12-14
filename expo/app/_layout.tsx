@@ -1,12 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Stack } from "expo-router";
+import { DarkTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import * as ScreenCapture from "expo-screen-capture";
 import * as ScreenOrientation from "expo-screen-orientation";
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
-import { StyleSheet, Text, View, AppState, Linking, Platform, TouchableOpacity } from "react-native";
+import { StyleSheet, Text, View, AppState, Linking, Platform, Image } from "react-native";
+import { NightPress as TouchableOpacity } from '@/components/NightPress';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useFonts } from "expo-font";
 import Colors from '@/constants/colors';
 import * as Location from 'expo-location';
@@ -119,6 +121,7 @@ function LocationPermissionGate({ children }: { children: React.ReactNode }) {
   if (!isGranted && permissionStatus !== null) {
     return (
       <View style={styles.permissionBlocked}>
+        <Image source={require('../assets/images/alley.jpg')} style={[StyleSheet.absoluteFill, {width:'100%', height:'100%', opacity:0.32}]} />
         <View style={styles.permissionCard}>
           <View style={styles.permissionIconContainer}>
             <Crosshair color={Colors.accent.primary} size={32} />
@@ -158,21 +161,27 @@ function LocationPermissionGate({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+const navigationTheme = {
+  ...DarkTheme,
+  colors: {...DarkTheme.colors, background: Colors.dark.background, card: Colors.dark.surface, primary: Colors.accent.primary, border: Colors.dark.border},
+};
+
 function RootLayoutNav() {
+  const reduced = useReducedMotion();
   return (
-    <>
+    <ThemeProvider value={navigationTheme}>
       <StatusBar style="light" />
-      <Stack screenOptions={{ headerBackTitle: "Back" }}>
+      <Stack screenOptions={{ headerBackTitle: "Back", animation: reduced ? 'none' : 'fade', contentStyle: {backgroundColor: Colors.dark.background}, headerStyle: {backgroundColor: Colors.dark.background}, headerTintColor: Colors.dark.text }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />
         <Stack.Screen name="auth" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="signup" options={{ headerShown: false }} />
-        <Stack.Screen name="settings" options={{ headerShown: false, presentation: 'modal' }} />
-        <Stack.Screen name="privacy" options={{ headerShown: false, presentation: 'modal' }} />
+        <Stack.Screen name="settings" options={{ headerShown: false, presentation: 'modal', animation: reduced ? 'none' : 'slide_from_bottom' }} />
+        <Stack.Screen name="privacy" options={{ headerShown: false, presentation: 'modal', animation: reduced ? 'none' : 'slide_from_bottom' }} />
         <Stack.Screen name="bounty-mode" options={{ headerShown: false }} />
       </Stack>
-    </>
+    </ThemeProvider>
   );
 }
 
@@ -209,9 +218,9 @@ const styles = StyleSheet.create({
   },
   permissionCard: {
     alignItems: 'center',
-    backgroundColor: Colors.dark.card,
-    borderRadius: 24,
-    padding: 32,
+    backgroundColor: '#101014F2',
+    borderRadius: 18,
+    padding: 24,
     borderWidth: 1,
     borderColor: Colors.dark.border,
     maxWidth: 360,
@@ -226,8 +235,8 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   permissionTitle: {
-    fontSize: 22,
-    fontWeight: '800' as const,
+    fontSize: 19,
+    fontWeight: '500' as const,
     color: Colors.dark.text,
     marginBottom: 12,
     textAlign: 'center',
@@ -240,15 +249,16 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   permissionButton: {
-    backgroundColor: Colors.accent.primary,
-    paddingVertical: 16,
+    borderColor: Colors.accent.primary,
+    borderWidth: 1,
+    paddingVertical: 14,
     paddingHorizontal: 32,
     borderRadius: 14,
   },
   permissionButtonText: {
     fontSize: 16,
     fontWeight: '700' as const,
-    color: '#000',
+    color: Colors.accent.primary,
   },
 });
 

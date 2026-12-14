@@ -1,14 +1,16 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useState } from 'react';
+import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useReducedMotion, withTiming } from 'react-native-reanimated';
+import Constants from 'expo-constants';
+import { NightPress } from '@/components/NightPress';
+import { PulseDot } from '@/components/HuntHistory';
 import {
   StyleSheet,
   Text,
   View,
-  TouchableOpacity,
+  Image,
   ScrollView,
   Linking,
-  Alert,
-  ActivityIndicator,
-  Animated,
+  Modal,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -16,16 +18,14 @@ import {
   ArrowLeft,
   Shield,
   FileText,
-  ExternalLink,
+  LogOut,
   ChevronRight,
-  Info,
   Trash2,
   HelpCircle,
   RefreshCw,
   Download,
   ToggleLeft,
   ToggleRight,
-  ClipboardList,
   Globe,
   Check,
   ChevronDown,
@@ -37,7 +37,18 @@ import { usePayment } from '@/contexts/PaymentContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { LANGUAGE_NAMES, LANGUAGE_ORDER } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
-import { displayFont } from '@/constants/typography';
+
+interface SheetAction {
+  text: string;
+  style?: 'cancel' | 'destructive';
+  onPress?: () => void;
+}
+
+interface Notice {
+  title: string;
+  message: string;
+  actions: SheetAction[];
+}
 
 const C = Colors;
 
@@ -55,48 +66,49 @@ export default function SettingsScreen() {
   const [locationConsent, setLocationConsent] = useState<boolean>(true);
   const [diagnosticConsent, setDiagnosticConsent] = useState<boolean>(true);
   const [langOpen, setLangOpen] = useState<boolean>(false);
-  const chevronAnim = useRef<Animated.Value>(new Animated.Value(0)).current;
-  const chevronRotate = chevronAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '180deg'],
-  });
-
-  const animateChevron = useCallback((toValue: number) => {
-    Animated.timing(chevronAnim, { toValue, duration: 200, useNativeDriver: true }).start();
-  }, [chevronAnim]);
+  const reduced = useReducedMotion();
+  const chevronStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: withTiming(langOpen ? '180deg' : '0deg', { duration: reduced ? 0 : 200 }) }],
+  }));
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const showNotice = useCallback((title: string, message: string, actions?: SheetAction[]) => {
+    setNotice({ title, message, actions: actions ?? [{ text: t('ok') }] });
+  }, [t]);
+  const respond = (action?: SheetAction) => {
+    setNotice(null);
+    action?.onPress?.();
+  };
 
   const toggleLangOpen = useCallback(() => {
-    animateChevron(langOpen ? 0 : 1);
-    setLangOpen(!langOpen);
-  }, [langOpen, animateChevron]);
+    setLangOpen(open => !open);
+  }, []);
 
   const selectLanguage = useCallback(
     (code: (typeof LANGUAGE_ORDER)[number]) => {
       const changed = code !== language;
-      animateChevron(0);
       setLangOpen(false);
       setLanguage(code);
       if (changed) {
-        Alert.alert(t('languageSaved'), t('languageSavedMsg'));
+        showNotice(t('languageSaved'), t('languageSavedMsg'));
       }
     },
-    [language, setLanguage, t, animateChevron],
+    [language, setLanguage, t, showNotice],
   );
 
   const handleRestore = useCallback(async () => {
     try {
       await restorePurchases();
-      Alert.alert(
+      showNotice(
         hasHuntAccess ? t('purchasesRestored') : t('noPurchasesFound'),
         hasHuntAccess
           ? t('purchasesRestoredMsg')
           : t('noPurchasesMsg'),
       );
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Could not restore purchases.';
-      Alert.alert(t('errRestoreFailed'), message);
+      const message = error instanceof Error ? error.message : t('errGeneric');
+      showNotice(t('errRestoreFailed'), message);
     }
-  }, [restorePurchases, hasHuntAccess]);
+  }, [restorePurchases, hasHuntAccess, t, showNotice]);
 
   const performDelete = useCallback(async () => {
     try {
@@ -115,24 +127,24 @@ export default function SettingsScreen() {
       }
 
       await supabase.auth.signOut();
-      Alert.alert(
+      showNotice(
         t('accountDeletedTitle'),
         t('accountDeletedMsg'),
         [{ text: t('ok'), onPress: () => router.replace('/hunt') }],
       );
     } catch (err) {
       const message = err instanceof Error ? err.message : t('errDeleteFailed');
-      Alert.alert(
+      showNotice(
         t('errDeleteAccountTitle'),
         `${message}\n\n${t('deleteContactSupport')}`,
       );
     } finally {
       setIsDeleting(false);
     }
-  }, []);
+  }, [showNotice, t]);
 
   const handleDeleteAccount = useCallback(() => {
-    Alert.alert(
+    showNotice(
       t('deleteAccount'),
       t('deleteAccountMsg'),
       [
@@ -141,7 +153,7 @@ export default function SettingsScreen() {
           text: t('delete'),
           style: 'destructive',
           onPress: () => {
-            Alert.alert(
+            showNotice(
               t('deleteSureTitle'),
               t('deleteSureMsg'),
               [
@@ -153,7 +165,7 @@ export default function SettingsScreen() {
         },
       ],
     );
-  }, [performDelete]);
+  }, [performDelete, showNotice, t]);
 
   const handleExportData = useCallback(async () => {
     try {
@@ -164,7 +176,7 @@ export default function SettingsScreen() {
         throw new Error(t('errExportSignIn'));
       }
 
-      const { data, error } = await supabase.functions.invoke('export-data', {
+      const { error } = await supabase.functions.invoke('export-data', {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
 
@@ -172,21 +184,21 @@ export default function SettingsScreen() {
         throw new Error(error.message || t('errExportFailed'));
       }
 
-      Alert.alert(
+      showNotice(
         t('exportRequestedTitle'),
         t('exportRequestedMsg'),
       );
     } catch (err) {
       const message = err instanceof Error ? err.message : t('errExportDataFailed');
-      Alert.alert(t('exportFailedTitle'), `${message}\n\n${t('exportContactSupport', { email: SUPPORT_EMAIL })}`);
+      showNotice(t('exportFailedTitle'), `${message}\n\n${t('exportContactSupport', { email: SUPPORT_EMAIL })}`);
     } finally {
       setIsExporting(false);
     }
-  }, []);
+  }, [showNotice, t]);
 
   const handleToggleConsent = useCallback((type: 'location' | 'diagnostic') => {
     const label = type === 'location' ? t('locationData') : t('diagnosticData');
-    Alert.alert(
+    showNotice(
       t('withdrawConsentTitle', { label }),
       t('withdrawConsentMsg'),
       [
@@ -200,7 +212,7 @@ export default function SettingsScreen() {
             } else {
               setDiagnosticConsent(false);
             }
-            Alert.alert(
+            showNotice(
               t('consentUpdatedTitle'),
               t('consentUpdatedMsg'),
               [{ text: t('ok') }],
@@ -209,7 +221,7 @@ export default function SettingsScreen() {
         },
       ],
     );
-  }, []);
+  }, [showNotice, t]);
 
   const handleReenableConsent = useCallback((type: 'location' | 'diagnostic') => {
     if (type === 'location') {
@@ -217,11 +229,11 @@ export default function SettingsScreen() {
     } else {
       setDiagnosticConsent(true);
     }
-    Alert.alert(t('consentRestoredTitle'), t('consentRestoredMsg'));
-  }, []);
+    showNotice(t('consentRestoredTitle'), t('consentRestoredMsg'));
+  }, [showNotice, t]);
 
   const handleSignOut = useCallback(async () => {
-    Alert.alert(t('signOut'), t('signOutMsg'), [
+    showNotice(t('signOut'), t('signOutMsg'), [
       { text: t('cancel'), style: 'cancel' },
       {
         text: t('signOut'),
@@ -232,7 +244,7 @@ export default function SettingsScreen() {
         },
       },
     ]);
-  }, [signOut]);
+  }, [signOut, showNotice, t]);
 
   const renderLink = useCallback((
     icon: React.ReactNode,
@@ -240,53 +252,50 @@ export default function SettingsScreen() {
     onPress: () => void,
     options?: { danger?: boolean; right?: React.ReactNode; disabled?: boolean },
   ) => (
-    <TouchableOpacity
+    <NightPress
       style={[styles.settingRow, options?.disabled && styles.settingRowDisabled]}
       onPress={onPress}
       activeOpacity={0.7}
       disabled={options?.disabled}
       key={title}
     >
-      <View style={[styles.settingIconWrap, options?.danger && styles.settingIconDanger]}>{icon}</View>
+      <View style={styles.settingIconWrap}>{icon}</View>
       <View style={styles.settingContent}>
         <Text style={[styles.settingTitle, options?.danger && styles.settingTitleDanger]}>{title}</Text>
       </View>
       {options?.right ?? <ChevronRight color={options?.danger ? C.status.danger : C.dark.textMuted} size={18} />}
-    </TouchableOpacity>
+    </NightPress>
   ), []);
 
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={[C.gradient.backgroundStart, C.gradient.backgroundEnd]}
-        style={styles.gradient}
-      >
-        <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-          <TouchableOpacity
+      <Image accessible={false} source={require('../assets/images/rooftops.jpg')} style={styles.art} />
+      <LinearGradient colors={['transparent', C.dark.background]} style={styles.gradient} />
+        <View style={[styles.header, { paddingTop: insets.top + 4 }]}>
+          <NightPress accessibilityLabel={t('tabProfile')}
             style={styles.backButton}
             onPress={() => router.back()}
             activeOpacity={0.7}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             <ArrowLeft color={C.dark.text} size={22} />
-          </TouchableOpacity>
+          </NightPress>
           <Text style={styles.headerTitle}>{t('settingsTitle')}</Text>
           <View style={styles.headerSpacer} />
         </View>
 
-        <ScrollView
+        <Animated.ScrollView entering={reduced ? undefined : FadeIn.duration(440)}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.section}>
             <View style={styles.sectionHeaderRow}>
-              <RefreshCw color={C.accent.primary} size={16} />
               <Text style={styles.sectionTitle}>{t('sectionPurchases')}</Text>
             </View>
             <View style={styles.card}>
               {renderLink(
                 isRestoring ? (
-                  <ActivityIndicator color={C.accent.primary} size="small" />
+                  <PulseDot />
                 ) : (
                   <RefreshCw color={C.dark.textSecondary} size={18} />
                 ),
@@ -299,12 +308,12 @@ export default function SettingsScreen() {
 
           <View style={styles.section}>
             <View style={styles.sectionHeaderRow}>
-              <Globe color={C.accent.primary} size={16} />
               <Text style={styles.sectionTitle}>{t('sectionLanguage')}</Text>
             </View>
             <View style={styles.card}>
-              <TouchableOpacity
+              <NightPress
                 style={styles.settingRow}
+                accessibilityState={{ expanded: langOpen }}
                 onPress={toggleLangOpen}
                 activeOpacity={0.7}
               >
@@ -316,16 +325,17 @@ export default function SettingsScreen() {
                     {LANGUAGE_NAMES[language]}
                   </Text>
                 </View>
-                <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
+                <Animated.View style={chevronStyle}>
                   <ChevronDown color={C.dark.textMuted} size={18} />
                 </Animated.View>
-              </TouchableOpacity>
+              </NightPress>
               {langOpen &&
                 LANGUAGE_ORDER.map((code) => (
                   <React.Fragment key={code}>
                     <View style={styles.rowDivider} />
-                    <TouchableOpacity
-                      style={styles.settingRow}
+                    <NightPress
+                      style={[styles.settingRow, { paddingLeft: 38 }]}
+                      accessibilityState={{ selected: language === code }}
                       onPress={() => selectLanguage(code)}
                       activeOpacity={0.7}
                     >
@@ -340,7 +350,7 @@ export default function SettingsScreen() {
                         </Text>
                       </View>
                       {language === code && <Check color={C.accent.primary} size={18} />}
-                    </TouchableOpacity>
+                    </NightPress>
                   </React.Fragment>
                 ))}
             </View>
@@ -349,7 +359,6 @@ export default function SettingsScreen() {
           {user && (
             <View style={styles.section}>
               <View style={styles.sectionHeaderRow}>
-                <ClipboardList color={C.accent.primary} size={16} />
                 <Text style={styles.sectionTitle}>{t('sectionDataPrivacy')}</Text>
               </View>
               <View style={styles.card}>
@@ -361,7 +370,7 @@ export default function SettingsScreen() {
                 <View style={styles.rowDivider} />
                 {renderLink(
                   isExporting ? (
-                    <ActivityIndicator color={C.accent.primary} size="small" />
+                    <PulseDot />
                   ) : (
                     <Download color={C.dark.textSecondary} size={18} />
                   ),
@@ -370,8 +379,9 @@ export default function SettingsScreen() {
                   { disabled: isExporting, right: <ChevronRight color={C.dark.textMuted} size={18} /> },
                 )}
                 <View style={styles.rowDivider} />
-                <TouchableOpacity
+                <NightPress
                   style={styles.settingRow}
+                  accessibilityRole="switch" accessibilityState={{ checked: locationConsent }}
                   onPress={() =>
                     locationConsent
                       ? handleToggleConsent('location')
@@ -381,7 +391,7 @@ export default function SettingsScreen() {
                 >
                   <View style={styles.settingIconWrap}>
                     {locationConsent ? (
-                      <ToggleRight color={C.status.success} size={22} />
+                      <ToggleRight color={C.accent.primary} size={22} />
                     ) : (
                       <ToggleLeft color={C.dark.textMuted} size={22} />
                     )}
@@ -394,10 +404,11 @@ export default function SettingsScreen() {
                         : t('locationConsentOff')}
                     </Text>
                   </View>
-                </TouchableOpacity>
+                </NightPress>
                 <View style={styles.rowDivider} />
-                <TouchableOpacity
+                <NightPress
                   style={styles.settingRow}
+                  accessibilityRole="switch" accessibilityState={{ checked: diagnosticConsent }}
                   onPress={() =>
                     diagnosticConsent
                       ? handleToggleConsent('diagnostic')
@@ -407,7 +418,7 @@ export default function SettingsScreen() {
                 >
                   <View style={styles.settingIconWrap}>
                     {diagnosticConsent ? (
-                      <ToggleRight color={C.status.success} size={22} />
+                      <ToggleRight color={C.accent.primary} size={22} />
                     ) : (
                       <ToggleLeft color={C.dark.textMuted} size={22} />
                     )}
@@ -420,14 +431,13 @@ export default function SettingsScreen() {
                         : t('diagnosticOff')}
                     </Text>
                   </View>
-                </TouchableOpacity>
+                </NightPress>
               </View>
             </View>
           )}
 
           <View style={styles.section}>
             <View style={styles.sectionHeaderRow}>
-              <Info color={C.accent.primary} size={16} />
               <Text style={styles.sectionTitle}>{t('sectionAbout')}</Text>
             </View>
             <View style={styles.card}>
@@ -454,20 +464,18 @@ export default function SettingsScreen() {
           {user && (
             <View style={styles.section}>
               <View style={styles.sectionHeaderRow}>
-                <Shield color={C.status.danger} size={16} />
                 <Text style={[styles.sectionTitle, { color: C.dark.textSecondary }]}>{t('sectionAccount')}</Text>
               </View>
               <View style={styles.card}>
                 {renderLink(
-                  <ExternalLink color={C.status.danger} size={18} />,
+                  <LogOut color={C.dark.textSecondary} size={18} />,
                   t('signOut'),
                   handleSignOut,
-                  { danger: true },
                 )}
                 <View style={styles.rowDivider} />
                 {renderLink(
                   isDeleting ? (
-                    <ActivityIndicator color={C.status.danger} size="small" />
+                    <PulseDot />
                   ) : (
                     <Trash2 color={C.status.danger} size={18} />
                   ),
@@ -479,10 +487,26 @@ export default function SettingsScreen() {
             </View>
           )}
 
-          <Text style={styles.versionText}>Bounty v1.0.0</Text>
+          {!!Constants.expoConfig?.version && <Text style={styles.versionText}>Bounty v{Constants.expoConfig.version}</Text>}
           <View style={{ height: insets.bottom + 40 }} />
-        </ScrollView>
-      </LinearGradient>
+        </Animated.ScrollView>
+        {notice && (
+          <Modal transparent animationType="none" onRequestClose={() => respond(notice.actions.find(action => action.style === 'cancel') ?? (notice.actions.length === 1 ? notice.actions[0] : undefined))}>
+            <Animated.View entering={reduced ? undefined : FadeIn.duration(230)} style={[styles.scrim, { paddingTop: insets.top + 20 }]}>
+              <Animated.View key={notice.title} entering={reduced ? undefined : FadeInDown.springify().damping(22).stiffness(150)} style={styles.sheet}>
+                <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: insets.bottom + 16 }}>
+                  <Text style={styles.sheetTitle} accessibilityRole="header">{notice.title}</Text>
+                  <Text style={styles.message}>{notice.message}</Text>
+                  {notice.actions.map(action => (
+                    <NightPress key={action.text} onPress={() => respond(action)} style={styles.sheetAction}>
+                      <Text style={[styles.settingTitle, action.style === 'destructive' ? styles.settingTitleDanger : { color: C.accent.primary }]}>{action.text}</Text>
+                    </NightPress>
+                  ))}
+                </ScrollView>
+              </Animated.View>
+            </Animated.View>
+          </Modal>
+        )}
     </View>
   );
 }
@@ -492,38 +516,41 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: C.dark.background,
   },
-  gradient: {
-    flex: 1,
-  },
+  art: { position: 'absolute', width: '100%', height: 320, opacity: 0.16 },
+  gradient: { position: 'absolute', width: '100%', height: 320 },
+  scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'flex-end', alignItems: 'center' },
+  sheet: { maxHeight: '100%', width: '100%', maxWidth: 570, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: C.dark.surface, overflow: 'hidden', borderTopColor: C.dark.borderLight, borderTopWidth: StyleSheet.hairlineWidth },
+  sheetTitle: { fontSize: 19, fontWeight: '500', color: C.dark.text, marginBottom: 10 },
+  message: { fontSize: 15, color: C.dark.textSecondary, lineHeight: 23, marginBottom: 24 },
+  sheetAction: { alignItems: 'center', paddingVertical: 17, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.dark.borderLight },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
+    paddingBottom: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: C.dark.border,
   },
   backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: C.dark.card,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    fontFamily: displayFont,
     flex: 1,
-    fontSize: 18,
-    fontWeight: '700' as const,
+    fontSize: 13,
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    fontWeight: '500',
     color: C.dark.text,
     textAlign: 'center',
   },
   headerSpacer: {
-    width: 38,
+    width: 44,
   },
   scrollContent: {
-    padding: 20,
+    padding: 24, width: '100%', maxWidth: 570, alignSelf: 'center',
   },
   section: {
     marginBottom: 28,
@@ -531,64 +558,56 @@ const styles = StyleSheet.create({
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 10,
-    paddingLeft: 4,
+    marginBottom: 5,
   },
   sectionTitle: {
-    fontFamily: displayFont,
-    fontSize: 13,
-    fontWeight: '700' as const,
-    color: C.accent.primary,
-    textTransform: 'uppercase' as const,
-    letterSpacing: 1,
+    fontSize: 11,
+    fontWeight: '500',
+    color: C.dark.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 2,
   },
   card: {
-    backgroundColor: C.dark.card,
-    borderRadius: 16,
-    overflow: 'hidden',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: C.dark.border,
   },
   settingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 14,
-    paddingHorizontal: 16,
-    gap: 12,
+    minHeight: 54,
+    gap: 16,
   },
   settingRowDisabled: {
     opacity: 0.5,
   },
   settingIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: C.accent.primaryMuted,
+    width: 22,
+    height: 24,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  settingIconDanger: {
-    backgroundColor: C.status.dangerMuted,
   },
   settingContent: {
     flex: 1,
   },
   settingTitle: {
-    fontSize: 15,
-    fontWeight: '600' as const,
+    fontSize: 16,
+    fontWeight: '400',
     color: C.dark.text,
   },
   settingTitleDanger: {
     color: C.status.danger,
   },
   settingSubtitle: {
-    fontSize: 12,
+    fontSize: 13,
+    lineHeight: 19,
     color: C.dark.textMuted,
-    marginTop: 2,
+    marginTop: 4,
   },
   rowDivider: {
-    height: 1,
+    height: StyleSheet.hairlineWidth,
     backgroundColor: C.dark.border,
-    marginLeft: 64,
+    marginLeft: 38,
   },
   versionText: {
     fontSize: 12,

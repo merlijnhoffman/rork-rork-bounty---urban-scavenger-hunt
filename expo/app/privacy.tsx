@@ -1,11 +1,14 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Linking } from 'react-native';
+import { View, Text, Image, StyleSheet, Linking } from 'react-native';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
+import { NightPress } from '@/components/NightPress';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ArrowLeft, Shield, Clock, Database, Globe, UserCheck, Mail } from 'lucide-react-native';
 import { router } from 'expo-router';
 import Colors from '@/constants/colors';
-import { displayFont } from '@/constants/typography';
+
 
 const C = Colors;
 
@@ -31,7 +34,7 @@ function PolicySection({ icon, title, children }: PolicySectionProps) {
 }
 
 const sectionStyles = StyleSheet.create({
-  wrap: { marginBottom: 24 },
+  wrap: { marginBottom: 18, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.dark.border, paddingTop: 24 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -39,39 +42,40 @@ const sectionStyles = StyleSheet.create({
     marginBottom: 12,
   },
   title: {
-    fontFamily: displayFont,
-    fontSize: 17,
-    fontWeight: '700' as const,
+    flex: 1,
+    fontSize: 16,
+    lineHeight: 23,
+    fontWeight: '500',
     color: C.dark.text,
   },
   body: {
-    paddingLeft: 4,
+    paddingLeft: 0,
   },
 });
 
 export default function PrivacyScreen() {
   const insets = useSafeAreaInsets();
+  const { t } = useLanguage();
+  const reduced = useReducedMotion();
 
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={[C.gradient.backgroundStart, C.gradient.backgroundEnd]}
-        style={styles.gradient}
-      >
-        <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-          <TouchableOpacity
+      <Image accessible={false} source={require('../assets/images/rooftops.jpg')} style={styles.art} />
+      <LinearGradient colors={['transparent', C.dark.background]} style={styles.gradient} />
+        <View style={[styles.header, { paddingTop: insets.top + 4 }]}>
+          <NightPress accessibilityLabel={t('cancel')}
             style={styles.backButton}
             onPress={() => router.back()}
             activeOpacity={0.7}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             <ArrowLeft color={C.dark.text} size={22} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Privacy Policy</Text>
+          </NightPress>
+          <Text style={styles.headerTitle}>{t('privacyPolicy')}</Text>
           <View style={styles.headerSpacer} />
         </View>
 
-        <ScrollView
+        <Animated.ScrollView entering={reduced ? undefined : FadeIn.duration(440)}
           contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}
           showsVerticalScrollIndicator={false}
         >
@@ -85,7 +89,7 @@ export default function PrivacyScreen() {
           </Text>
 
           <PolicySection
-            icon={<Database color={C.accent.primary} size={18} />}
+            icon={<Database color={C.dark.textSecondary} size={18} strokeWidth={1.5} />}
             title="1. Data Controller"
           >
             <Text style={styles.paragraph}>
@@ -100,7 +104,7 @@ export default function PrivacyScreen() {
           </PolicySection>
 
           <PolicySection
-            icon={<Database color={C.accent.primary} size={18} />}
+            icon={<Database color={C.dark.textSecondary} size={18} strokeWidth={1.5} />}
             title="2. Data We Collect"
           >
             <Text style={styles.paragraph}>
@@ -135,7 +139,7 @@ export default function PrivacyScreen() {
           </PolicySection>
 
           <PolicySection
-            icon={<UserCheck color={C.status.success} size={18} />}
+            icon={<UserCheck color={C.dark.textSecondary} size={18} strokeWidth={1.5} />}
             title="3. Legal Basis for Processing (Art. 6 GDPR)"
           >
             <Text style={styles.paragraph}>We process your data on these legal grounds:</Text>
@@ -158,7 +162,7 @@ export default function PrivacyScreen() {
           </PolicySection>
 
           <PolicySection
-            icon={<Globe color={C.accent.teal} size={18} />}
+            icon={<Globe color={C.dark.textSecondary} size={18} strokeWidth={1.5} />}
             title="4. Third-Party Services &amp; Cross-Border Transfers"
           >
             <Text style={styles.paragraph}>
@@ -188,7 +192,7 @@ export default function PrivacyScreen() {
           </PolicySection>
 
           <PolicySection
-            icon={<Clock color={C.accent.primary} size={18} />}
+            icon={<Clock color={C.dark.textSecondary} size={18} strokeWidth={1.5} />}
             title="5. Data Retention"
           >
             <View style={styles.bulletList}>
@@ -212,7 +216,7 @@ export default function PrivacyScreen() {
           </PolicySection>
 
           <PolicySection
-            icon={<Shield color={C.status.live} size={18} />}
+            icon={<Shield color={C.dark.textSecondary} size={18} strokeWidth={1.5} />}
             title="6. Your GDPR Rights"
           >
             <Text style={styles.paragraph}>
@@ -266,7 +270,7 @@ export default function PrivacyScreen() {
           </PolicySection>
 
           <PolicySection
-            icon={<UserCheck color={C.accent.primary} size={18} />}
+            icon={<UserCheck color={C.dark.textSecondary} size={18} strokeWidth={1.5} />}
             title="7. Children&rsquo;s Data (Art. 8 GDPR)"
           >
             <Text style={styles.paragraph}>
@@ -279,7 +283,7 @@ export default function PrivacyScreen() {
           </PolicySection>
 
           <PolicySection
-            icon={<Shield color={C.status.danger} size={18} />}
+            icon={<Shield color={C.dark.textSecondary} size={18} strokeWidth={1.5} />}
             title="8. Data Breach Notification"
           >
             <Text style={styles.paragraph}>
@@ -306,14 +310,14 @@ export default function PrivacyScreen() {
           </PolicySection>
 
           {WEB_PRIVACY_URL.length > 0 && (
-            <TouchableOpacity
+            <NightPress
               style={styles.onlineButton}
               onPress={() => Linking.openURL(WEB_PRIVACY_URL)}
               activeOpacity={0.7}
             >
               <Globe color={C.accent.primary} size={16} />
               <Text style={styles.onlineButtonText}>Read the full policy online</Text>
-            </TouchableOpacity>
+            </NightPress>
           )}
 
           <View style={styles.footer}>
@@ -323,8 +327,7 @@ export default function PrivacyScreen() {
               Protection Act 2018, and applicable EU member state data protection laws.
             </Text>
           </View>
-        </ScrollView>
-      </LinearGradient>
+        </Animated.ScrollView>
     </View>
   );
 }
@@ -334,69 +337,70 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: C.dark.background,
   },
-  gradient: {
-    flex: 1,
-  },
+  art: { position: 'absolute', width: '100%', height: 320, opacity: 0.16 },
+  gradient: { position: 'absolute', width: '100%', height: 320 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
+    paddingBottom: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: C.dark.border,
   },
   backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: C.dark.card,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    fontFamily: displayFont,
     flex: 1,
-    fontSize: 18,
-    fontWeight: '700' as const,
+    fontSize: 13,
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    fontWeight: '500',
     color: C.dark.text,
     textAlign: 'center',
   },
   headerSpacer: {
-    width: 38,
+    width: 44,
   },
   scrollContent: {
-    padding: 20,
+    padding: 24, width: '100%', maxWidth: 640, alignSelf: 'center',
   },
   lastUpdated: {
     fontSize: 12,
-    color: C.dark.textMuted,
+    color: C.accent.primary,
     marginBottom: 16,
+    letterSpacing: 0.5,
   },
   intro: {
     fontSize: 14,
     color: C.dark.textSecondary,
-    lineHeight: 22,
+    lineHeight: 23,
     marginBottom: 28,
   },
   paragraph: {
     fontSize: 14,
     color: C.dark.textSecondary,
-    lineHeight: 22,
+    lineHeight: 23,
     marginBottom: 10,
   },
   bulletList: {
     gap: 8,
     marginBottom: 10,
-    paddingLeft: 4,
+    paddingLeft: 0,
   },
   bullet: {
     fontSize: 14,
     color: C.dark.textSecondary,
-    lineHeight: 22,
-    paddingLeft: 12,
+    lineHeight: 23,
+    paddingLeft: 14,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderLeftColor: C.dark.borderLight,
   },
   bold: {
-    fontWeight: '700' as const,
+    fontWeight: '500',
     color: C.dark.text,
   },
   link: {
@@ -407,9 +411,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
     alignItems: 'flex-start',
-    backgroundColor: C.dark.card,
-    borderRadius: 12,
-    padding: 16,
+    paddingVertical: 16,
     marginTop: 8,
   },
   footerText: {
@@ -423,14 +425,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: C.dark.card,
     borderWidth: 1,
-    borderColor: C.dark.borderLight,
+    borderColor: C.accent.primary,
     borderRadius: 12,
     paddingVertical: 14,
     marginBottom: 20,
   },
   onlineButtonText: {
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '600' as const,
     color: C.accent.primary,
