@@ -168,11 +168,12 @@ export function AuthScene({ photo, title, subtitle, children }: SceneProps) {
             colors={[`${C.dark.background}B0`, `${C.dark.background}15`, `${C.dark.background}85`, C.dark.background]}
             locations={[0, 0.34, 0.66, 1]} />
           <View style={styles.topBar}>
-            {router.canGoBack() && (
-              <NightPress style={styles.back} accessibilityLabel={t('cancel')} onPress={() => router.back()}>
-                <ArrowLeft size={21} color={C.dark.text} />
-              </NightPress>
-            )}
+            <NightPress style={styles.back} accessibilityLabel={t('cancel')} onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace('/hunt');
+            }}>
+              <ArrowLeft size={22} color={C.dark.text} />
+            </NightPress>
             <BountyLogo width={76} style={{marginLeft:'auto'}} />
           </View>
         </View>
@@ -233,7 +234,7 @@ const styles = StyleSheet.create({
   hero: { flexGrow: 1, paddingBottom: 116 },
   photo: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 24, minHeight: 44 },
-  back: { width: 44, height: 44, justifyContent: 'center' },
+  back: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 22, backgroundColor: `${C.dark.background}DD`, borderWidth: 1, borderColor: C.dark.borderLight },
   content: { width: '100%', alignSelf: 'center', maxWidth: 520, marginTop: -64, paddingHorizontal: 24 },
   title: { fontSize: 26, letterSpacing: -0.5, fontWeight: '500', color: C.dark.text },
   rule: { marginVertical: 10 },

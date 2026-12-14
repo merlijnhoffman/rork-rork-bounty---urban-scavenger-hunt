@@ -138,19 +138,16 @@ function Pin({ color }: { color: string }) {
 }
 
 function Skyline({ event }: { event: GameEvent | null }) {
-  const madrid = event?.city.trim().toLowerCase() === 'madrid';
   return <View pointerEvents="none" style={StyleSheet.absoluteFill} accessible={false}>
-    <Image style={s.photo} resizeMode="cover" source={madrid ? require('../../assets/images/madrid.png') : require('../../assets/images/rooftops.jpg')} />
+    <Image style={s.photo} resizeMode="cover" source={require('../../assets/images/rooftops.jpg')} />
     <LinearGradient style={StyleSheet.absoluteFill} locations={[0.06, 0.23, 0.46, 0.7, 0.84, 1]}
       colors={[ink, '#02020420', '#0202042B', '#0202049C', ink, ink]} />
     {event && event.status !== 'completed' && <View style={s.zoneArt}>
       <Svg width="100%" height="100%" viewBox="0 0 200 84" preserveAspectRatio="none">
         <Ellipse cx={100} cy={42} rx={99} ry={41} stroke={amber} strokeOpacity={0.72} strokeWidth={1} fill={amber} fillOpacity={0.05} />
       </Svg>
-      {!madrid && <>
-        <View style={s.pin}><Pin color={amber} /></View>
-        <View style={s.secondPin}><Pin color={teal} /></View>
-      </>}
+      <View style={s.pin}><Pin color={amber} /></View>
+      <View style={s.secondPin}><Pin color={teal} /></View>
     </View>}
   </View>;
 }
@@ -892,12 +889,18 @@ export default function HuntScreen() {
 
   const date = currentEvent ? eventDate(currentEvent, language) : '';
   const completed = currentEvent?.status === 'completed';
+  const madrid = currentEvent?.city.trim().toLowerCase() === 'madrid';
   return <View style={s.container} onLayout={e => setViewport(e.nativeEvent.layout.height)}>
     <ScrollView refreshControl={refresh} showsVerticalScrollIndicator={false} contentInsetAdjustmentBehavior="never">
-      <View style={[s.hero, { minHeight: viewport, paddingTop: Math.max(insets.top + 130, viewport * 0.5) }]}>
-        <Skyline event={currentEvent} />
-        <BountyLogo width={100} style={{position:'absolute', top:insets.top + 12, alignSelf:'center'}} />
-        <LinearGradient pointerEvents="none" colors={['#02020400', '#020204E8', ink]} style={s.shade} />
+      <View style={[s.hero, { minHeight: viewport, paddingTop: madrid ? insets.top + 8 : Math.max(insets.top + 130, viewport * 0.5) }]}>
+        {madrid ? <>
+          <BountyLogo width={76} style={{alignSelf:'center', marginBottom:12}} />
+          <Image source={require('../../assets/images/madrid.png')} resizeMode="cover" style={{width:'100%', height:0, minHeight:180, flexGrow:1, marginBottom:20}} />
+        </> : <>
+          <Skyline event={currentEvent} />
+          <BountyLogo width={100} style={{position:'absolute', top:insets.top + 12, alignSelf:'center'}} />
+          <LinearGradient pointerEvents="none" colors={['#02020400', '#020204E8', ink]} style={s.shade} />
+        </>}
         {currentEvent ? <Animated.View key={currentEvent.id} entering={reduced ? undefined : FadeInDown.duration(500)} style={s.summary}>
           <View style={s.inline}>
             {isHuntActive && <Signal live />}
