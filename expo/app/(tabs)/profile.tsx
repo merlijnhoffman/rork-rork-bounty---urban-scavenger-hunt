@@ -110,7 +110,7 @@ export default function ProfileScreen() {
               <LogIn size={18} color={C.dark.text} />
               <Text style={s.label}>{t('signIn')}</Text>
             </NightPress>
-            <Text style={s.caption}>{t('whyAccountTitle')}</Text>
+            <Text style={[s.caption, { alignSelf: 'center', textAlign: 'center' }]}>{t('whyAccountTitle')}</Text>
             {[
               { icon: Shield, text: t('benefitSecureTickets') },
               { icon: QrCode, text: t('benefitUniqueCodes') },

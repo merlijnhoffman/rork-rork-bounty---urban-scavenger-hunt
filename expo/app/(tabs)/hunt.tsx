@@ -147,8 +147,10 @@ function Skyline({ event }: { event: GameEvent | null }) {
       <Svg width="100%" height="100%" viewBox="0 0 200 84" preserveAspectRatio="none">
         <Ellipse cx={100} cy={42} rx={99} ry={41} stroke={amber} strokeOpacity={0.72} strokeWidth={1} fill={amber} fillOpacity={0.05} />
       </Svg>
-      <View style={s.pin}><Pin color={amber} /></View>
-      <View style={s.secondPin}><Pin color={teal} /></View>
+      {!madrid && <>
+        <View style={s.pin}><Pin color={amber} /></View>
+        <View style={s.secondPin}><Pin color={teal} /></View>
+      </>}
     </View>}
   </View>;
 }
