@@ -6,7 +6,7 @@ export const TICKET = {
   name: 'Hunt Ticket',
   price: 4.99,
   currency: 'EUR',
-  description: 'Join the urban scavenger hunt',
+  description: 'Join the Urban Bounty Hunt',
   features: [
     'Real-time clues during the hunt',
     'Distance meter to track proximity',

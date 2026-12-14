@@ -31,7 +31,7 @@ serve(async (req: Request) => {
 
     if (body.type === 'event_published') {
       title = '\u{1F3AF} New Hunt Published!';
-      bodyText = `A new scavenger hunt in ${body.city} has just been published. Grab your ticket!`;
+      bodyText = `A new bounty hunt in ${body.city} has just been published. Grab your ticket!`;
       data.eventId = body.eventId;
 
       const { data: tokens } = await supabase
@@ -40,7 +40,7 @@ serve(async (req: Request) => {
       targetTokens = (tokens || []).map((t: { push_token: string }) => t.push_token);
     } else if (body.type === 'event_started') {
       title = '\u{1F3C1} Hunt is Live!';
-      bodyText = `The ${body.city} scavenger hunt has started! Open the app to join.`;
+      bodyText = `The ${body.city} bounty hunt has started! Open the app to join.`;
       data.eventId = body.eventId;
 
       const { data: ticketHolders } = await supabase

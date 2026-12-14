@@ -294,7 +294,7 @@ const en = {
   buyTicket: 'BUY TICKET',
   free: 'FREE',
   ticketName: 'Hunt Ticket',
-  ticketDescription: 'Join the urban scavenger hunt for free',
+  ticketDescription: 'Join the Urban Bounty Hunt for free',
   ticketFeature1: 'Real-time clues during the hunt',
   ticketFeature2: 'Distance meter to track proximity',
   ticketFeature3: 'Connect with other hunters',
@@ -315,7 +315,7 @@ const en = {
   mediaAudio: 'AUDIO',
 
   // Hunt home
-  tagline: 'Urban Scavenger Hunt',
+  tagline: 'Urban Bounty Hunt',
   unableToLoadEvent: 'Unable to Load Event',
   errNoServer: 'Could not connect to the server. Check your internet connection and try again.',
   errGenericEvent: 'Something went wrong: {error}',
@@ -585,7 +585,7 @@ const nl: Dict = {
 
   // Profiel
   joinHuntTitle: 'Doe mee aan de jacht',
-  joinHuntSubtitle: 'Maak een account aan om tickets te claimen en deel te nemen aan schattenjachten',
+  joinHuntSubtitle: 'Maak een account aan om tickets te claimen en deel te nemen aan Bounty Hunts',
   createAccount: 'Account aanmaken',
   whyAccountTitle: 'Waarom een account aanmaken?',
   benefitSecureTickets: 'Veilig ticketbeheer',
@@ -747,7 +747,7 @@ const nl: Dict = {
   buyTicket: 'TICKET KOPEN',
   free: 'GRATIS',
   ticketName: 'Jachtticket',
-  ticketDescription: 'Doe gratis mee aan de stedelijke schattenjacht',
+  ticketDescription: 'Doe gratis mee aan de Urban Bounty Hunt',
   ticketFeature1: 'Live aanwijzingen tijdens de jacht',
   ticketFeature2: 'Afstandsmeter om nabijheid te volgen',
   ticketFeature3: 'Verbind met andere jagers',
@@ -766,7 +766,7 @@ const nl: Dict = {
   mediaVideo: 'VIDEO',
   mediaAudio: 'AUDIO',
 
-  tagline: 'Stedelijke schattenjacht',
+  tagline: 'Urban Bounty Hunt',
   unableToLoadEvent: 'Evenement kon niet laden',
   errNoServer: 'Kon geen verbinding maken met de server. Controleer je internetverbinding en probeer het opnieuw.',
   errGenericEvent: 'Er ging iets mis: {error}',
@@ -1191,7 +1191,7 @@ const de: Dict = {
   buyTicket: 'TICKET KAUFEN',
   free: 'GRATIS',
   ticketName: 'Jagd-Ticket',
-  ticketDescription: 'Mach gratis bei der urbanen Schatzjagd mit',
+  ticketDescription: 'Mach gratis bei der Urban Bounty Hunt mit',
   ticketFeature1: 'Hinweise in Echtzeit während der Jagd',
   ticketFeature2: 'Entfernungsmesser zur Näherungsverfolgung',
   ticketFeature3: 'Mit anderen Jägern verbinden',
@@ -1210,7 +1210,7 @@ const de: Dict = {
   mediaVideo: 'VIDEO',
   mediaAudio: 'AUDIO',
 
-  tagline: 'Städtische Schatzjagd',
+  tagline: 'Urban Bounty Hunt',
   unableToLoadEvent: 'Event konnte nicht geladen werden',
   errNoServer: 'Verbindung zum Server nicht möglich. Prüfe deine Internetverbindung und versuche es erneut.',
   errGenericEvent: 'Etwas ist schiefgelaufen: {error}',
@@ -1635,7 +1635,7 @@ const fr: Dict = {
   buyTicket: 'ACHETER LE BILLET',
   free: 'GRATUIT',
   ticketName: 'Billet de chasse',
-  ticketDescription: 'Participez gratuitement à la chasse au trésor urbaine',
+  ticketDescription: 'Participez gratuitement à l’Urban Bounty Hunt',
   ticketFeature1: 'Indices en direct pendant la chasse',
   ticketFeature2: 'Télémètre pour suivre la proximité',
   ticketFeature3: 'Connectez-vous à d\u2019autres chasseurs',
@@ -1654,7 +1654,7 @@ const fr: Dict = {
   mediaVideo: 'VIDÉO',
   mediaAudio: 'AUDIO',
 
-  tagline: 'Chasse au trésor urbaine',
+  tagline: 'Urban Bounty Hunt',
   unableToLoadEvent: 'Impossible de charger l\u2019événement',
   errNoServer: 'Connexion au serveur impossible. Vérifiez votre connexion internet et réessayez.',
   errGenericEvent: 'Une erreur est survenue : {error}',
@@ -2079,7 +2079,7 @@ const es: Dict = {
   buyTicket: 'COMPRAR ENTRADA',
   free: 'GRATIS',
   ticketName: 'Entrada de cacería',
-  ticketDescription: 'Únete gratis a la búsqueda del tesoro urbana',
+  ticketDescription: 'Únete gratis a la Urban Bounty Hunt',
   ticketFeature1: 'Pistas en tiempo real durante la cacería',
   ticketFeature2: 'Medidor de distancia para seguir la proximidad',
   ticketFeature3: 'Conéctate con otros cazadores',
@@ -2098,7 +2098,7 @@ const es: Dict = {
   mediaVideo: 'VÍDEO',
   mediaAudio: 'AUDIO',
 
-  tagline: 'Búsqueda del tesoro urbana',
+  tagline: 'Urban Bounty Hunt',
   unableToLoadEvent: 'No se pudo cargar el evento',
   errNoServer: 'No se pudo conectar con el servidor. Comprueba tu conexión a internet e inténtalo de nuevo.',
   errGenericEvent: 'Algo salió mal: {error}',

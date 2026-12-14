@@ -625,7 +625,7 @@ export default function HuntScreen() {
       const endDate = new Date(opts.startDate.getTime() + 4 * 60 * 60 * 1000);
       if (Platform.OS === 'web') {
         const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-        const googleUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(opts.title)}&dates=${fmt(opts.startDate)}/${fmt(endDate)}&details=${encodeURIComponent('BOUNTY Urban Scavenger Hunt. Find the target and win!')}&location=${encodeURIComponent(opts.location)}`;
+        const googleUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(opts.title)}&dates=${fmt(opts.startDate)}/${fmt(endDate)}&details=${encodeURIComponent('BOUNTY – Urban Bounty Hunt. Find the target and win!')}&location=${encodeURIComponent(opts.location)}`;
         await Linking.openURL(googleUrl);
         return;
       }
@@ -644,7 +644,7 @@ export default function HuntScreen() {
       }
       await Calendar.createEventAsync(defaultCalendar.id, {
         title: opts.title, startDate: opts.startDate, endDate, location: opts.location,
-        notes: 'BOUNTY Urban Scavenger Hunt. Find the target and win the prize!',
+        notes: 'BOUNTY – Urban Bounty Hunt. Find the target and win the prize!',
       });
       Alert.alert('Added to Calendar!', 'The hunt event has been added to your calendar.');
     } catch (error) {
@@ -659,7 +659,7 @@ export default function HuntScreen() {
       Alert.alert(t('errNoEventScheduled'), t('errNoEventScheduledMsg'));
       return;
     }
-    await addHuntToCalendar({ title: `BOUNTY - ${currentEvent?.title || 'Urban Scavenger Hunt'}`, location: currentEvent?.city || '', startDate });
+    await addHuntToCalendar({ title: `BOUNTY - ${currentEvent?.title || 'Urban Bounty Hunt'}`, location: currentEvent?.city || '', startDate });
   }, [addHuntToCalendar, currentEvent, t]);
   const handleNextHuntCalendar = useCallback(async () => {
     if (!nextEvent?.startISO || isNaN(Date.parse(nextEvent.startISO))) {

@@ -84,7 +84,7 @@ export default function PrivacyScreen() {
           <Text style={styles.intro}>
             Bounty (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;us&rdquo;) is committed to protecting your
             privacy. This policy explains how we collect, use, and safeguard your personal data when you use
-            the Bounty urban scavenger hunt app, in compliance with the EU General Data Protection Regulation
+            BOUNTY, the Urban Bounty Hunt app, in compliance with the EU General Data Protection Regulation
             (GDPR), the UK GDPR, and applicable EU member state laws.
           </Text>
 
@@ -108,7 +108,7 @@ export default function PrivacyScreen() {
             title="2. Data We Collect"
           >
             <Text style={styles.paragraph}>
-              We collect only the data necessary to provide the scavenger hunt service:
+              We collect only the data necessary to provide the Urban Bounty Hunt service:
             </Text>
             <View style={styles.bulletList}>
               <Text style={styles.bullet}>
@@ -117,7 +117,7 @@ export default function PrivacyScreen() {
               </Text>
               <Text style={styles.bullet}>
                 <Text style={styles.bold}>Precise &amp; coarse location</Text> &ndash; core
-                hunt functionality: tracking your position during active scavenger hunts.
+                hunt functionality: tracking your position during active bounty hunts.
                 Location is only collected while the app is in use or, with your permission,
                 in the background during active events.
               </Text>
@@ -151,7 +151,7 @@ export default function PrivacyScreen() {
               </Text>
               <Text style={styles.bullet}>
                 <Text style={styles.bold}>Contractual necessity (Art. 6(1)(b))</Text> &ndash;
-                Email and User ID are required to provide the scavenger hunt
+                Email and User ID are required to provide the Urban Bounty Hunt
                 service you requested.
               </Text>
               <Text style={styles.bullet}>
