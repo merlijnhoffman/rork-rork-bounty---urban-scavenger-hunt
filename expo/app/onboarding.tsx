@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NightPress } from '@/components/NightPress';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Colors from '@/constants/colors';
-import { displayFont } from '@/constants/typography';
+import { BountyLogo, SpeedLine } from '@/components/Brand';
 import { ONBOARDING_SEEN_KEY } from '@/constants/keys';
 
 const C = Colors;
@@ -104,8 +104,10 @@ export default function OnboardingScreen() {
               <LinearGradient pointerEvents="none" style={styles.scrim}
                 colors={[`${C.dark.background}00`, `${C.dark.background}B8`, C.dark.background]} locations={[0, 0.42, 1]} />
               <Text style={styles.kicker}>{t(item.kicker)}</Text>
-              <Text style={[styles.title, index === 0 && styles.brand]} accessibilityRole="header">{t(item.title)}</Text>
-              <View style={styles.rule} />
+              {index === 0 ? <BountyLogo width={126} style={{marginBottom:16}} /> : <>
+                <Text style={styles.title} accessibilityRole="header">{t(item.title)}</Text>
+                <View style={styles.rule}><SpeedLine /></View>
+              </>}
               <Text style={styles.body}>{t(item.body)}</Text>
             </Animated.View>
           </ScrollView>
@@ -137,8 +139,7 @@ const styles = StyleSheet.create({
   scrim: { position: 'absolute', top: -100, left: -300, right: -300, bottom: 0 },
   kicker: { fontSize: 12, fontWeight: '600', color: C.dark.textSecondary, letterSpacing: 2.6, marginBottom: 8 },
   title: { fontSize: 27, fontWeight: '500', letterSpacing: -0.5, color: C.dark.text },
-  brand: { fontFamily: displayFont, fontWeight: 'normal', fontSize: 30, letterSpacing: 1.2 },
-  rule: { height: 2, width: 60, backgroundColor: C.accent.primary, borderRadius: 1, marginVertical: 12 },
+  rule: { marginVertical: 12 },
   body: { fontSize: 15, lineHeight: 22, color: C.dark.textSecondary },
   cta: { borderRadius: 12, borderColor: C.accent.primary, borderWidth: 1.3, paddingVertical: 11,
     minHeight: 46, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center' },

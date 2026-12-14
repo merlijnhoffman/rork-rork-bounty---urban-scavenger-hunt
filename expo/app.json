@@ -23,7 +23,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#0A0A0D"
+        "backgroundColor": "#020204"
       },
       "package": "app.bounty.scavengerhunt",
       "config": {
@@ -64,7 +64,8 @@
         {
           "image": "./assets/images/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#0A0A0D"
+          "imageWidth": 160,
+          "backgroundColor": "#020204"
         }
       ],
       [
@@ -93,7 +94,7 @@
         "expo-notifications",
         {
           "icon": "./local/assets/notification_icon.png",
-          "color": "#ffffff",
+          "color": "#FAB01C",
           "defaultChannel": "default",
           "sounds": [
             "./assets/notification_sound.wav"

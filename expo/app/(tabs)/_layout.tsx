@@ -5,16 +5,17 @@ import { Easing, Platform, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, withTiming } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
+import { SpeedLine } from '@/components/Brand';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 function Signal() {
   const profile = usePathname().endsWith('/profile');
   const [width, setWidth] = useState(0);
   const reduced = useReducedMotion();
-  const x = width * (profile ? 0.75 : 0.25) - 13;
+  const x = width * (profile ? 0.75 : 0.25) - 18;
   const style = useAnimatedStyle(() => ({transform: [{translateX: reduced ? x : withTiming(x, {duration: 220})}]}));
   return <View pointerEvents="none" style={[StyleSheet.absoluteFill, {backgroundColor: '#101014FA'}]} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
-    {width > 0 && <Animated.View style={[{width:26, height:2, borderRadius:2, backgroundColor: Colors.accent.primary}, style]} />}
+    {width > 0 && <Animated.View style={[{width:36}, style]}><SpeedLine width={36} /></Animated.View>}
   </View>;
 }
 

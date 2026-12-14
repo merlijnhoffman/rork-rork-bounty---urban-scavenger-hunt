@@ -12,6 +12,7 @@ import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import C from '@/constants/colors';
+import { BountyLogo } from '@/components/Brand';
 import { NightPress } from '@/components/NightPress';
 import { ProfileWins, PulseDot, useHuntCache } from '@/components/HuntHistory';
 
@@ -99,7 +100,7 @@ export default function ProfileScreen() {
       <ScrollView contentContainerStyle={[s.content, { paddingTop: insets.top + 32 }]} showsVerticalScrollIndicator={false}>
         {!user ? (
           <Animated.View entering={enter(0)} style={s.guest}>
-            <View style={s.avatar}><User color={C.dark.text} size={34} strokeWidth={1.4} /></View>
+            <BountyLogo width={100} style={{alignSelf:'center'}} />
             <Text style={s.name}>{t('joinHuntTitle')}</Text>
             <Text style={s.subtitle}>{t('joinHuntSubtitle')}</Text>
             <NightPress style={[s.action, s.outline]} onPress={() => router.push('/signup')}>

@@ -40,13 +40,13 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { usePayment } from '@/contexts/PaymentContext';
 import { TICKET } from '@/constants/payment';
-import { displayFont } from '@/constants/typography';
+import { BountyLogo, SpeedLine } from '@/components/Brand';
 import Colors from '@/constants/colors';
 
 const amber = Colors.accent.primary;
 const teal = Colors.accent.teal;
-const ink = '#0A0A0D';
-const white = '#F5F5F7';
+const ink = Colors.dark.background;
+const white = Colors.dark.text;
 const secondary = '#C6C6CA';
 const muted = '#A5A5AD';
 const line = '#39393E';
@@ -142,7 +142,7 @@ function Skyline({ event }: { event: GameEvent | null }) {
   return <View pointerEvents="none" style={StyleSheet.absoluteFill} accessible={false}>
     <Image style={s.photo} resizeMode="cover" source={madrid ? require('../../assets/images/madrid.png') : require('../../assets/images/rooftops.jpg')} />
     <LinearGradient style={StyleSheet.absoluteFill} locations={[0.06, 0.23, 0.46, 0.7, 0.84, 1]}
-      colors={[ink, '#0A0A0D20', '#0A0A0D2B', '#0A0A0D9C', ink, ink]} />
+      colors={[ink, '#02020420', '#0202042B', '#0202049C', ink, ink]} />
     {event && event.status !== 'completed' && <View style={s.zoneArt}>
       <Svg width="100%" height="100%" viewBox="0 0 200 84" preserveAspectRatio="none">
         <Ellipse cx={100} cy={42} rx={99} ry={41} stroke={amber} strokeOpacity={0.72} strokeWidth={1} fill={amber} fillOpacity={0.05} />
@@ -896,7 +896,8 @@ export default function HuntScreen() {
     <ScrollView refreshControl={refresh} showsVerticalScrollIndicator={false} contentInsetAdjustmentBehavior="never">
       <View style={[s.hero, { minHeight: viewport, paddingTop: Math.max(insets.top + 130, viewport * 0.5) }]}>
         <Skyline event={currentEvent} />
-        <LinearGradient pointerEvents="none" colors={['#0A0A0D00', '#0A0A0DE8', ink]} style={s.shade} />
+        <BountyLogo width={100} style={{position:'absolute', top:insets.top + 12, alignSelf:'center'}} />
+        <LinearGradient pointerEvents="none" colors={['#02020400', '#020204E8', ink]} style={s.shade} />
         {currentEvent ? <Animated.View key={currentEvent.id} entering={reduced ? undefined : FadeInDown.duration(500)} style={s.summary}>
           <View style={s.inline}>
             {isHuntActive && <Signal live />}
@@ -904,7 +905,7 @@ export default function HuntScreen() {
             {!!countryName(currentEvent.country) && <Text style={s.detail}>{countryLabel(currentEvent.country)}</Text>}
           </View>
           <Text style={s.city} accessibilityRole="header">{currentEvent.title}</Text>
-          <View style={[s.underline, { backgroundColor: currentEvent.accentColor || '#FF6B00' }]} />
+          <View style={s.underline}><SpeedLine width={82} color={currentEvent.accentColor || amber} /></View>
           {!isHuntActive && !!date && <NightPress testID="event-datetime-add-calendar" onPress={handleDateTimePress} accessibilityHint={t('addToCalendar')} style={s.dateHit}>
             <Text style={s.date}>{date}{!completed && <Countdown start={currentEvent.startTime} />}</Text>
           </NightPress>}
@@ -921,7 +922,6 @@ export default function HuntScreen() {
               {!completed && <CalendarDays size={18} color={amber} />}
             </NightPress>}
         </Animated.View> : <View style={s.summary}>
-          <Text style={s.brand}>BOUNTY</Text>
           {gameLoading ? <View style={s.inline}><Signal /><Text style={s.detail}>{t('loadingEventDetails')}</Text></View> : eventError ? <>
             <Text style={s.subtitle}>{t('unableToLoadEvent')}</Text>
             <Text style={s.body}>{['Load failed', 'Network request failed', 'Failed to fetch'].includes(eventError) ? t('errNoServer') : t('errGenericEvent', { error: eventError })}</Text>
@@ -933,7 +933,7 @@ export default function HuntScreen() {
         {nextEvent && completed && nextEvent.id !== currentEvent?.id && <View style={s.paragraph}>
           <Text style={s.kicker}>{t('nextHuntPill')}</Text>
           <Text style={s.sheetTitle}>{nextEvent.city}</Text>
-          <View style={[s.underline, { backgroundColor: nextEvent.accentColor || '#FF6B00' }]} />
+          <View style={s.underline}><SpeedLine color={nextEvent.accentColor || amber} /></View>
           {!!countryName(nextEvent.country) && <Text style={s.detail}>{countryLabel(nextEvent.country)}</Text>}
           {!!nextEvent.dateLabel && <Text style={s.body}>{nextEvent.dateLabel}{nextEvent.timeLabel ? ` · ${nextEvent.timeLabel}` : ''}</Text>}
           {!!nextEvent.startISO && <Action title={t('addToCalendar')} onPress={handleNextHuntCalendar} />}
@@ -986,9 +986,8 @@ const s = StyleSheet.create({
   secondPin: { position: 'absolute', left: '94%', top: '-25%', marginTop: -16, marginLeft: -8 },
   summary: { width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 23 },
   kicker: { color: secondary, fontSize: 13, letterSpacing: 2.45, fontWeight: '500', textTransform: 'uppercase', flexShrink: 1 },
-  brand: { color: white, fontFamily: displayFont, fontSize: 20, letterSpacing: 3, marginBottom: 15 },
   city: { color: white, fontSize: 39, letterSpacing: -0.7, fontWeight: '400', marginTop: 4 },
-  underline: { width: 85, height: 2.5, borderRadius: 2, backgroundColor: amber, marginTop: 6, marginBottom: 5 },
+  underline: { marginTop: 6, marginBottom: 5 },
   dateHit: { minHeight: 34, justifyContent: 'center' },
   date: { fontSize: 17, lineHeight: 23, fontVariant: ['tabular-nums'], color: '#D8D8DD' },
   pool: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 9, paddingBottom: 4 },

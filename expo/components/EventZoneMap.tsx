@@ -172,7 +172,7 @@ export default function EventZoneMap({
             display: flex;
             align-items: center;
             justify-content: center;
-            color: #F59E0B;
+            color: #FAB01C;
             font-size: 16px;
             line-height: 1;
             padding: 0;

@@ -20,7 +20,7 @@ interface EventZoneMapProps {
 }
 
 const AMBER = Colors.accent.primary;
-const AMBER_MUTED = 'rgba(245, 158, 11, 0.08)';
+const AMBER_MUTED = 'rgba(250, 176, 28, 0.08)';
 const nightMap = [
   { elementType: 'geometry', stylers: [{ color: '#191B20' }] },
   { elementType: 'labels.text.fill', stylers: [{ color: '#ADB0B8' }] },

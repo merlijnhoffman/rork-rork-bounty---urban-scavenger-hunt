@@ -11,7 +11,7 @@ import Animated, {
 import { ArrowLeft, Eye, EyeOff, Lock, Mail } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NightPress } from '@/components/NightPress';
-import { displayFont } from '@/constants/typography';
+import { BountyLogo, SpeedLine } from '@/components/Brand';
 import Svg, { Path } from 'react-native-svg';
 import { router } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
@@ -173,13 +173,13 @@ export function AuthScene({ photo, title, subtitle, children }: SceneProps) {
                 <ArrowLeft size={21} color={C.dark.text} />
               </NightPress>
             )}
-            <Text style={styles.brand}>{t('ob1Title')}</Text>
+            <BountyLogo width={76} style={{marginLeft:'auto'}} />
           </View>
         </View>
         <View style={styles.content}>
           <Animated.View entering={reduced ? undefined : FadeInDown.duration(420)}>
             <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-            <View style={styles.rule} />
+            <View style={styles.rule}><SpeedLine /></View>
             <Text style={styles.subtitle}>{subtitle}</Text>
           </Animated.View>
           <Animated.View entering={reduced ? undefined : FadeInDown.delay(90).duration(450)} style={styles.actions}>
@@ -234,10 +234,9 @@ const styles = StyleSheet.create({
   photo: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 24, minHeight: 44 },
   back: { width: 44, height: 44, justifyContent: 'center' },
-  brand: { fontFamily: displayFont, color: C.dark.text, fontSize: 16, letterSpacing: 1.5, marginLeft: 'auto' },
   content: { width: '100%', alignSelf: 'center', maxWidth: 520, marginTop: -64, paddingHorizontal: 24 },
   title: { fontSize: 26, letterSpacing: -0.5, fontWeight: '500', color: C.dark.text },
-  rule: { height: 2, width: 54, borderRadius: 1, backgroundColor: C.accent.primary, marginVertical: 10 },
+  rule: { marginVertical: 10 },
   subtitle: { fontSize: 14, lineHeight: 20, color: C.dark.textSecondary, marginBottom: 20 },
   actions: { gap: 14 },
   field: {

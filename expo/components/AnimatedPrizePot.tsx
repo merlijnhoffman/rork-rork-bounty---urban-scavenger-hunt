@@ -137,9 +137,9 @@ export default function AnimatedPrizePot({
         <Svg width={size} height={size} viewBox="0 0 240 240">
           <Defs>
             <RadialGradient id="appGlow" cx="120" cy="122" r="112" gradientUnits="userSpaceOnUse">
-              <Stop offset="0" stopColor="#F59E0B" stopOpacity="0.28" />
-              <Stop offset="0.55" stopColor="#F59E0B" stopOpacity="0.1" />
-              <Stop offset="1" stopColor="#F59E0B" stopOpacity="0" />
+              <Stop offset="0" stopColor={Colors.accent.primary} stopOpacity="0.28" />
+              <Stop offset="0.55" stopColor={Colors.accent.primary} stopOpacity="0.1" />
+              <Stop offset="1" stopColor={Colors.accent.primary} stopOpacity="0" />
             </RadialGradient>
           </Defs>
           <Circle cx={120} cy={122} r={112} fill="url(#appGlow)" />

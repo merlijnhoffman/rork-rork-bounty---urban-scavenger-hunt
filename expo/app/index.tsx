@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Redirect } from 'expo-router';
 import { View, StyleSheet } from 'react-native';
-import { NightSignal } from '@/components/SocialAuthButtons';
+import { BountyLogo } from '@/components/Brand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Colors from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
@@ -29,7 +29,7 @@ export default function Index() {
   if (seen === null) {
     return (
       <View style={styles.loading}>
-        <NightSignal />
+        <BountyLogo width={125} />
       </View>
     );
   }

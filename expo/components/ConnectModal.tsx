@@ -1158,7 +1158,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 18,
     borderWidth: 1,
-    borderColor: 'rgba(245,158,11,0.2)',
+    borderColor: 'rgba(250,176,28,0.2)',
   },
   permissionTitle: {
     textAlign: 'center',
@@ -1251,7 +1251,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 22,
     borderWidth: 1,
-    borderColor: 'rgba(245,158,11,0.25)',
+    borderColor: 'rgba(250,176,28,0.25)',
   },
   duplicateTitle: {
     textAlign: 'center',

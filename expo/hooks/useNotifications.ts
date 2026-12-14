@@ -35,7 +35,7 @@ export async function registerForPushNotificationsAsync(
       name: 'default',
       importance: Notifications.AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#F59E0B',
+      lightColor: '#FAB01C',
     });
   }
 
