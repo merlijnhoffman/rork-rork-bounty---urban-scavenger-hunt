@@ -901,6 +901,7 @@ export default function HuntScreen() {
           </View>
           <NightPress style={s.close} accessibilityLabel={t('backToHunt')} onPress={close}><X color={secondary} size={25} strokeWidth={1.5} /></NightPress>
         </View>
+        <View style={s.headerRule} />
         {eventWinner && <View style={s.winner}>
           <Text style={s.kicker}>{t('weHaveWinner')}</Text>
           <Text style={s.subtitle}>{eventWinner.winnerUserId === user?.id ? t('youWon') : t('foundTheBounty', { name: eventWinner.winnerEmail || t('aHunter') })}</Text>
@@ -1115,7 +1116,8 @@ const s = StyleSheet.create({
   link: { color: secondary, fontSize: 13, textDecorationLine: 'underline' },
   liveBody: { maxWidth: 620, width: '100%', alignSelf: 'center', paddingBottom: 36 },
   section: { paddingHorizontal: 20 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 21, gap: 12 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 12 },
+  headerRule: { height: StyleSheet.hairlineWidth, backgroundColor: line, marginHorizontal: 20, marginBottom: 2 },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -9 },
   clueMeta: { color: secondary, fontSize: 14, marginTop: 6, fontVariant: ['tabular-nums'] },
   clueText: { fontSize: 21, lineHeight: 29, color: white, fontWeight: '400', marginTop: 10, marginBottom: 6 },
@@ -1129,7 +1131,8 @@ const s = StyleSheet.create({
   sheetMedia: { marginTop: 16 },
   divider: { width: StyleSheet.hairlineWidth * 2, height: 18, backgroundColor: line },
   liveCity: { color: white, fontSize: 16, fontWeight: '500', flexShrink: 1 },
-  waiting: { paddingVertical: 8 },
+  // The map above ends with 21 pt of padding; matching it below centres the text before the radar.
+  waiting: { paddingTop: 0, paddingBottom: 21 },
   zoneBanner: { position: 'absolute', left: 14, right: 14, maxWidth: 620, alignSelf: 'center' },
   zoneBannerBody: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#141417', borderRadius: 12, borderBottomWidth: 1.5, borderBottomColor: amber, paddingLeft: 16, paddingRight: 6, minHeight: 58 },
   zoneBannerTitle: { color: white, fontSize: 13, letterSpacing: 2, fontWeight: '600', textTransform: 'uppercase' },
