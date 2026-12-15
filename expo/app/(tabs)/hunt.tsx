@@ -17,6 +17,7 @@ import {
 } from 'lucide-react-native';
 import * as Calendar from 'expo-calendar';
 import * as Haptics from 'expo-haptics';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -365,6 +366,16 @@ export default function HuntScreen() {
   const [showPrizeModal, setShowPrizeModal] = useState(false);
   const [celebration, setCelebration] = useState<{ previous: number; current: number; added: number; playerCount: number } | null>(null);
   const [joinedLiveHunt, setJoinedLiveHunt] = useState(false);
+  // A right swipe from the left edge of the live hunt goes back to Hunt Home, like iOS back.
+  const edgeSwipe = usePanGesture({
+    runOnJS: true,
+    activeOffsetX: 24,
+    failOffsetY: [-18, 18],
+    onActivate: () => {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      setJoinedLiveHunt(false);
+    },
+  });
   const [hintTokens, setHintTokens] = useState(3);
   const hintTokensRef = useRef(3);
   const [unlockedHints, setUnlockedHints] = useState<Set<string>>(new Set());
@@ -1006,6 +1017,7 @@ export default function HuntScreen() {
         <Action title={t('reveal')} onPress={confirmUnlockHint} />
         <NightPress style={s.toggle} onPress={() => setShowHintConfirm(null)}><Text style={s.detail}>{t('cancel')}</Text></NightPress>
       </Sheet>}
+      <GestureDetector gesture={edgeSwipe}><View style={s.edge} accessible={false} /></GestureDetector>
     </View>;
   }
 
@@ -1164,6 +1176,7 @@ const s = StyleSheet.create({
   clueText: { fontSize: 21, lineHeight: 29, color: white, fontWeight: '400', marginTop: 10, marginBottom: 6 },
   clueCard: { height: 208, flexDirection: 'row', gap: 10 },
   pager: { marginHorizontal: -20 },
+  edge: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 22 },
   pagerContent: { paddingHorizontal: 20, gap: 12 },
   clueMediaBox: { width: '46%', borderRadius: 16, overflow: 'hidden', backgroundColor: '#141417' },
   clueTextBox: { flex: 1, borderRadius: 16, backgroundColor: '#141417', padding: 16, justifyContent: 'space-between', overflow: 'hidden' },

@@ -76,7 +76,10 @@ export function SocialAuthButtons({ divider = true, onDone }: Props) {
 
     if (result.success) {
       if (onDone) onDone();
-      else router.replace('/' as any);
+      else {
+        if (router.canDismiss()) router.dismissAll();
+        router.replace('/' as any);
+      }
       return;
     }
 

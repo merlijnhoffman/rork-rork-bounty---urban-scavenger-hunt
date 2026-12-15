@@ -172,7 +172,7 @@ function RootLayoutNav() {
     <ThemeProvider value={navigationTheme}>
       <StatusBar style="light" />
       <Stack screenOptions={{ headerBackTitle: "Back", animation: reduced ? 'none' : 'fade', contentStyle: {backgroundColor: Colors.dark.background}, headerStyle: {backgroundColor: Colors.dark.background}, headerTintColor: Colors.dark.text }}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />
         <Stack.Screen name="auth" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />

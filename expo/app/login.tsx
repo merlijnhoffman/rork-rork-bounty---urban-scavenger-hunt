@@ -48,6 +48,8 @@ export default function LoginScreen() {
       return;
     }
 
+    // Clear the sign-up screens underneath so a swipe back can never return to them.
+    if (router.canDismiss()) router.dismissAll();
     router.replace('/' as any);
   };
 
