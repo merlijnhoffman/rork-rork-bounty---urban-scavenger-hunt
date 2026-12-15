@@ -40,7 +40,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { usePayment } from '@/contexts/PaymentContext';
 import { TICKET } from '@/constants/payment';
-import { BountyLogo, SpeedLine } from '@/components/Brand';
+import { SpeedLine } from '@/components/Brand';
 import Colors from '@/constants/colors';
 
 const amber = Colors.accent.primary;
@@ -894,7 +894,6 @@ export default function HuntScreen() {
     <ScrollView refreshControl={refresh} showsVerticalScrollIndicator={false} contentInsetAdjustmentBehavior="never">
       <View style={[s.hero, { minHeight: viewport, paddingTop: Math.max(insets.top + 130, viewport * 0.5) }]}>
         <Skyline event={currentEvent} />
-        <BountyLogo width={100} style={{position:'absolute', top:insets.top + 12, alignSelf:'center'}} />
         <LinearGradient pointerEvents="none" colors={['#02020400', '#020204E8', ink]} style={s.shade} />
         {currentEvent ? <Animated.View key={currentEvent.id} entering={reduced ? undefined : FadeInDown.duration(500)} style={s.summary}>
           <View style={s.inline}>
