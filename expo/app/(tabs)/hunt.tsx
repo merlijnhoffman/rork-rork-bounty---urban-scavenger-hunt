@@ -237,8 +237,8 @@ function PrizeSheet({ event, price, onClose }: { event: GameEvent; price: string
   </Sheet>;
 }
 
-function ClueDrop({ clues, tokens, unlocked, onHint, onZone }: {
-  clues: Clue[]; tokens: number; unlocked: Set<string>; onHint: (id: string) => void; onZone: () => void;
+function ClueDrop({ clues, tokens, unlocked, onHint }: {
+  clues: Clue[]; tokens: number; unlocked: Set<string>; onHint: (id: string) => void;
 }) {
   const { t, language } = useLanguage();
   const reduced = useReducedMotion();
@@ -321,7 +321,6 @@ function ClueDrop({ clues, tokens, unlocked, onHint, onZone }: {
       </Animated.View>)}
     </ScrollView>
     <View style={s.ticks} accessible={false}>{Array.from({ length: 41 }, (_, i) => <View key={i} style={[s.tick, i % 4 === 0 && { height: 9 }, i === 20 && { height: 15, width: 2, backgroundColor: amber }]} />)}</View>
-    <NightPress style={s.toggle} onPress={onZone}><Crosshair size={16} color={amber} /><Text style={s.detail}>{t('backToHuntZone')}</Text><ChevronUp size={15} color={muted} /></NightPress>
     {reading && <Sheet onClose={() => setReading(false)}>
       <Text style={s.kicker}>{label}</Text>
       <View style={s.sheetMedia}><ClueMedia imageUrl={clue.imageUrl} videoUrl={clue.videoUrl} audioUrl={clue.audioUrl} /></View>
@@ -972,7 +971,7 @@ export default function HuntScreen() {
         </View>
         {eventZone && currentZoneRadius !== null && <View style={s.zoneRule} />}
         <View onLayout={e => { cluesY.current = Math.max(0, e.nativeEvent.layout.y - insets.top - 12); }}>
-          {liveClues.length ? <ClueDrop clues={liveClues} tokens={hintTokens} unlocked={unlockedHints} onHint={setShowHintConfirm} onZone={toZone} /> :
+          {liveClues.length ? <ClueDrop clues={liveClues} tokens={hintTokens} unlocked={unlockedHints} onHint={setShowHintConfirm} /> :
             <View style={[s.section, s.waiting]}>
               <View style={s.inline}><Clock size={18} color={amber} /><Text style={s.rowText}>{t('waitingTitle')}</Text></View>
               <Text style={s.body}>{t('waitingText')}</Text>
