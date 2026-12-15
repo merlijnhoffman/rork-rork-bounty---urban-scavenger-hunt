@@ -997,7 +997,7 @@ export default function HuntScreen() {
             <Text style={s.date}>{date}</Text>
             {!completed && <Countdown start={currentEvent.startTime} />}
           </NightPress>}
-          <NightPress style={s.pool} onPress={() => setShowPrizeModal(true)} accessibilityHint={t('prizeDetailsTitle')}>
+          <NightPress style={[s.pool, isHuntActive && { marginTop: 18 }]} onPress={() => setShowPrizeModal(true)} accessibilityHint={t('prizeDetailsTitle')}>
             <PoolSummary event={currentEvent} />
           </NightPress>
           {!!rcPurchaseError && <Text style={s.body}>{rcPurchaseError}</Text>}
