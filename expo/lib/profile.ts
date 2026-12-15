@@ -68,8 +68,23 @@ async function removeOwnAvatarFiles(userId: string, keep?: string) {
 }
 
 /** Resizes the picked image to a 512px square JPEG, uploads it and stores its URL. */
-export async function uploadAvatar(userId: string, email: string | undefined, localUri: string): Promise<string> {
+export async function uploadAvatar(
+  userId: string,
+  email: string | undefined,
+  localUri: string,
+  size?: { width: number; height: number },
+): Promise<string> {
   const context = ImageManipulator.manipulate(localUri);
+  // Centre-crop to a square first so a non-square pick is never stretched.
+  if (size && size.width > 0 && size.height > 0 && size.width !== size.height) {
+    const side = Math.min(size.width, size.height);
+    context.crop({
+      originX: Math.floor((size.width - side) / 2),
+      originY: Math.floor((size.height - side) / 2),
+      width: side,
+      height: side,
+    });
+  }
   context.resize({ width: 512, height: 512 });
   const rendered = await context.renderAsync();
   const result = await rendered.saveAsync({ compress: 0.8, format: SaveFormat.JPEG });

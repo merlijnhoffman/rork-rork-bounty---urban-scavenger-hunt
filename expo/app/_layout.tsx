@@ -178,6 +178,7 @@ function RootLayoutNav() {
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="signup" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ headerShown: false, presentation: 'modal', animation: reduced ? 'none' : 'slide_from_bottom' }} />
+        <Stack.Screen name="edit-profile" options={{ headerShown: false, presentation: 'modal', animation: reduced ? 'none' : 'slide_from_bottom' }} />
         <Stack.Screen name="privacy" options={{ headerShown: false, presentation: 'modal', animation: reduced ? 'none' : 'slide_from_bottom' }} />
         <Stack.Screen name="bounty-mode" options={{ headerShown: false }} />
       </Stack>

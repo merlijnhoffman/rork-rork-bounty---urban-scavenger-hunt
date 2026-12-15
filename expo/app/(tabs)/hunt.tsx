@@ -4,7 +4,7 @@ import {
   Text, View, useWindowDimensions, type ScrollViewInstance,
 } from 'react-native';
 import Animated, {
-  FadeIn, FadeInDown, SlideInDown, cancelAnimation, useAnimatedStyle, useReducedMotion,
+  FadeIn, FadeInDown, FadeOut, SlideInDown, cancelAnimation, useAnimatedStyle, useReducedMotion,
   useSharedValue, withRepeat, withSequence, withTiming, useAnimatedReaction,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -96,13 +96,18 @@ function Countdown({ start }: { start: string }) {
   const days = Math.floor(diff / 86400);
   const hours = Math.floor(diff / 3600) % 24;
   const minutes = Math.floor(diff / 60) % 60;
+  const seconds = diff % 60;
+  const pad = (value: number) => String(value).padStart(2, '0');
   const day = { en: 'd', nl: 'd', fr: 'j', de: 'T', es: 'd' }[language];
   const hour = language === 'nl' ? 'u' : 'h';
-  const remaining = days ? `${days}${day} ${hours}${hour}` : hours ? `${hours}${hour} ${minutes}m` : `${minutes}m ${diff % 60}s`;
+  const clock = `${pad(hours)}${hour} ${pad(minutes)}m ${pad(seconds)}s`;
+  const remaining = days ? `${days}${day} ${clock}` : clock;
   return <Text> · {t('startsIn').toLowerCase()} {remaining}</Text>;
 }
 
-function Signal({ live = false, once = false }: { live?: boolean; once?: boolean }) {
+const red = '#E5484D';
+
+function Signal({ live = false, once = false, alarm = false }: { live?: boolean; once?: boolean; alarm?: boolean }) {
   const reduced = useReducedMotion();
   const phase = useSharedValue(1);
   useEffect(() => {
@@ -112,22 +117,34 @@ function Signal({ live = false, once = false }: { live?: boolean; once?: boolean
     return () => cancelAnimation(phase);
   }, [once, reduced, phase]);
   const style = useAnimatedStyle(() => ({ opacity: phase.value, transform: [{ scale: 0.86 + phase.value * 0.14 }] }));
-  return <Animated.View style={[s.dot, live && { backgroundColor: teal }, style]} />;
+  return <Animated.View style={[s.dot, live && { backgroundColor: teal }, alarm && { backgroundColor: red }, style]} />;
 }
+
+const meters = (value: number) => value >= 1000 ? `${(value / 1000).toFixed(1).replace(/\.0$/, '')} km` : `${Math.round(value)} m`;
 
 function PoolSummary({ event }: { event: GameEvent }) {
   const { t } = useLanguage();
   const reduced = useReducedMotion();
-  const progress = useSharedValue(reduced ? 1 : 0);
-  const [fraction, setFraction] = useState(reduced ? 1 : 0);
+  // Counts from the last shown total to the new one, so a ticket sale ticks the number up quietly.
+  const amount = useSharedValue(reduced ? event.prize : 0);
+  const [shown, setShown] = useState(reduced ? event.prize : 0);
   useEffect(() => {
-    if (!reduced) progress.value = withTiming(1, { duration: 700 });
-    return () => cancelAnimation(progress);
-  }, [progress, reduced]);
-  useAnimatedReaction(() => Math.round(progress.value * 24), (step, last) => {
-    if (step !== last) scheduleOnRN(setFraction, step / 24);
+    cancelAnimation(amount);
+    if (reduced) {
+      amount.value = event.prize;
+      setShown(event.prize);
+      return;
+    }
+    amount.value = withTiming(event.prize, { duration: 900 });
+    return () => cancelAnimation(amount);
+  }, [amount, event.prize, reduced]);
+  useAnimatedReaction(() => Math.round(amount.value * 100), (cents, last) => {
+    if (cents !== last) scheduleOnRN(setShown, cents / 100);
   });
-  return <Text style={s.poolText}>{money(event.prize * fraction)} {t('prizePoolTitle').toLowerCase()} · {t('huntersJoined', { count: Math.round(event.playerCount * fraction) })}</Text>;
+  return <View style={s.flex} accessible accessibilityLabel={`${money(event.prize)} ${t('prizePoolTitle').toLowerCase()}`}>
+    <Text style={s.prize}>{money(shown)}</Text>
+    <Text style={s.poolText}>{t('prizePoolTitle').toLowerCase()} · {t('huntersJoined', { count: event.playerCount })}</Text>
+  </View>;
 }
 
 function Pin({ color }: { color: string }) {
@@ -217,13 +234,13 @@ function PrizeSheet({ event, price, onClose }: { event: GameEvent; price: string
   </Sheet>;
 }
 
-function ClueDrop({ clues, tokens, unlocked, onHint, onClose, onZone }: {
-  clues: Clue[]; tokens: number; unlocked: Set<string>; onHint: (id: string) => void;
-  onClose: () => void; onZone: () => void;
+function ClueDrop({ clues, tokens, unlocked, onHint, onZone }: {
+  clues: Clue[]; tokens: number; unlocked: Set<string>; onHint: (id: string) => void; onZone: () => void;
 }) {
   const { t, language } = useLanguage();
   const reduced = useReducedMotion();
   const [selected, setSelected] = useState<string>();
+  const [reading, setReading] = useState(false);
   const latest = clues[clues.length - 1];
   const rail = useRef<ScrollViewInstance>(null);
   useEffect(() => {
@@ -233,17 +250,24 @@ function ClueDrop({ clues, tokens, unlocked, onHint, onClose, onZone }: {
   const index = selected ? clues.findIndex(c => c.id === selected) : -1;
   const clue = index >= 0 ? clues[index] : latest;
   const stamp = new Date(clue.timestamp);
+  const time = Number.isFinite(stamp.getTime()) ? stamp.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+  const label = `${t('clueLabel', { n: index >= 0 ? index + 1 : clues.length })}${time ? ` · ${time}` : ''}`;
+  const hasMedia = !!(clue.imageUrl || clue.videoUrl || clue.audioUrl);
   return <View style={s.section}>
-    <View style={s.header}>
-      <View style={s.flex}>
-        <View style={s.inline}><Signal live /><Text style={s.kicker}>{t('live')}</Text></View>
-        <Text style={s.clueMeta}>#{index >= 0 ? index + 1 : clues.length} / {clues.length}{Number.isFinite(stamp.getTime()) ? `   ·   ${stamp.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}` : ''}</Text>
-      </View>
-      <NightPress style={s.close} accessibilityLabel={t('backToHunt')} onPress={onClose}><X color={secondary} size={25} strokeWidth={1.5} /></NightPress>
-    </View>
-    <Animated.View key={clue.id} entering={reduced ? undefined : FadeIn.duration(650)} accessibilityLiveRegion="polite">
-      <ClueMedia imageUrl={clue.imageUrl} videoUrl={clue.videoUrl} audioUrl={clue.audioUrl} />
-      {!!clue.text && <Text style={s.clueText}>{clue.text}</Text>}
+    {/* Fixed-size card: media is cropped to fill it and text is clamped, so the layout never jumps. */}
+    <Animated.View key={clue.id} entering={reduced ? undefined : FadeIn.duration(650)} accessibilityLiveRegion="polite" style={s.clueCard}>
+      {hasMedia && <View style={s.clueMediaBox}>
+        <ClueMedia fill imageUrl={clue.imageUrl} videoUrl={clue.videoUrl} audioUrl={clue.audioUrl} />
+      </View>}
+      <NightPress style={s.clueTextBox} onPress={() => setReading(true)} accessibilityHint={t('readMore')}>
+        <View style={s.clueTextTop}>
+          <Text style={s.kicker} numberOfLines={1}>{label}</Text>
+          {!!clue.text && <Text style={s.clueCardText} numberOfLines={hasMedia ? 4 : 5}>{clue.text}</Text>}
+        </View>
+        <View style={s.readMoreRow}><Text style={s.readMore}>{t('readMore')}</Text><ChevronRight size={16} color={amber} /></View>
+      </NightPress>
+    </Animated.View>
+    <Animated.View key={`${clue.id}-hint`} entering={reduced ? undefined : FadeIn.duration(650)}>
       {!!clue.hint && (unlocked.has(clue.id) ? <View style={s.revealed}>
         <View style={s.inline}><Lightbulb color={amber} size={16} /><Text style={s.kicker}>{t('hint')}</Text></View>
         <Text style={s.subtitle}>{clue.hint}</Text>
@@ -263,7 +287,13 @@ function ClueDrop({ clues, tokens, unlocked, onHint, onClose, onZone }: {
       </Animated.View>)}
     </ScrollView>
     <View style={s.ticks} accessible={false}>{Array.from({ length: 41 }, (_, i) => <View key={i} style={[s.tick, i % 4 === 0 && { height: 9 }, i === 20 && { height: 15, width: 2, backgroundColor: amber }]} />)}</View>
-    <NightPress style={s.toggle} onPress={onZone}><Crosshair size={16} color={amber} /><Text style={s.detail}>{t('backToHuntZone')}</Text><ChevronDown size={15} color={muted} /></NightPress>
+    <NightPress style={s.toggle} onPress={onZone}><Crosshair size={16} color={amber} /><Text style={s.detail}>{t('backToHuntZone')}</Text><ChevronUp size={15} color={muted} /></NightPress>
+    {reading && <Sheet onClose={() => setReading(false)}>
+      <Text style={s.kicker}>{label}</Text>
+      <View style={s.sheetMedia}><ClueMedia imageUrl={clue.imageUrl} videoUrl={clue.videoUrl} audioUrl={clue.audioUrl} /></View>
+      {!!clue.text && <Text style={s.clueText}>{clue.text}</Text>}
+      <Action title={t('gotIt')} onPress={() => setReading(false)} />
+    </Sheet>}
   </View>;
 }
 
@@ -318,6 +348,7 @@ export default function HuntScreen() {
   } | null>(null);
   const cluesScrollRef = useRef<ScrollViewInstance>(null);
   const zoneY = useRef(0);
+  const cluesY = useRef(0);
   const prevEventStatusRef = useRef<string | null>(null);
   const countedConnectionsRef = useRef<Set<string>>(new Set());
   const hintStorageKey = currentEvent ? `hints:${currentEvent.id}` : null;
@@ -818,6 +849,36 @@ export default function HuntScreen() {
     return () => clearTimeout(timer);
   }, [latestId, shouldShowHunt]);
 
+  // Zone alert: the admin app bumps zone_version when it confirms a change. Each version is handled once
+  // (remembered per event), and only a smaller zone shows the banner; a larger one just redraws the map.
+  const [zoneAlert, setZoneAlert] = useState<{ from: number; to: number; version: number } | null>(null);
+  const zoneVersion = eventZone?.zoneVersion ?? null;
+  const zoneEventId = currentEvent?.id;
+  useEffect(() => {
+    if (!shouldShowHunt || !zoneEventId || zoneVersion === null || currentZoneRadius === null) return;
+    let cancelled = false;
+    const key = `zone-seen:${zoneEventId}`;
+    AsyncStorage.getItem(key).then(raw => {
+      if (cancelled) return;
+      let seen: { version: number; radius: number } | null = null;
+      try { seen = raw ? JSON.parse(raw) : null; } catch {}
+      if (seen && seen.version === zoneVersion && seen.radius === currentZoneRadius) return;
+      AsyncStorage.setItem(key, JSON.stringify({ version: zoneVersion, radius: currentZoneRadius })).catch(() => {});
+      if (seen && zoneVersion > seen.version && currentZoneRadius < seen.radius) {
+        setZoneAlert({ from: seen.radius, to: currentZoneRadius, version: zoneVersion });
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      }
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [shouldShowHunt, zoneEventId, zoneVersion, currentZoneRadius]);
+  useEffect(() => {
+    if (!zoneAlert) return;
+    const timer = setTimeout(() => setZoneAlert(null), 6000);
+    return () => clearTimeout(timer);
+  }, [zoneAlert]);
+  useEffect(() => { if (!shouldShowHunt) setZoneAlert(null); }, [shouldShowHunt]);
+  const [heroHeight, setHeroHeight] = useState(0);
+
   const refresh = <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={amber} colors={[amber]} />;
   const recap = <RecapScreen visible={showRecap} onClose={() => setShowRecap(false)}
     winnerEmail={eventWinner?.winnerEmail ?? null} isWinner={eventWinner?.winnerUserId === user?.id}
@@ -826,23 +887,22 @@ export default function HuntScreen() {
 
   if (shouldShowHunt) {
     const close = () => setJoinedLiveHunt(false);
+    const toZone = () => cluesScrollRef.current?.scrollTo({ y: zoneY.current, animated: !reduced });
     return <View style={s.container}>
       <ScrollView ref={cluesScrollRef} refreshControl={refresh} showsVerticalScrollIndicator={false}
         contentContainerStyle={[s.liveBody, { paddingTop: insets.top + 12 }]}>
+        <View style={[s.section, s.header]}>
+          <View style={[s.inline, s.flex]}>
+            <Signal alarm /><Text style={s.kicker} numberOfLines={1}>{t('liveNowPill')}</Text>
+            {!!currentEvent?.title && <><View style={s.divider} /><Text style={s.liveCity} numberOfLines={1}>{currentEvent.title}</Text></>}
+          </View>
+          <NightPress style={s.close} accessibilityLabel={t('backToHunt')} onPress={close}><X color={secondary} size={25} strokeWidth={1.5} /></NightPress>
+        </View>
         {eventWinner && <View style={s.winner}>
           <Text style={s.kicker}>{t('weHaveWinner')}</Text>
           <Text style={s.subtitle}>{eventWinner.winnerUserId === user?.id ? t('youWon') : t('foundTheBounty', { name: eventWinner.winnerEmail || t('aHunter') })}</Text>
         </View>}
-        {liveClues.length ? <ClueDrop clues={liveClues} tokens={hintTokens} unlocked={unlockedHints} onHint={setShowHintConfirm}
-          onClose={close} onZone={() => cluesScrollRef.current?.scrollTo({ y: zoneY.current, animated: !reduced })} /> :
-          <View style={s.section}>
-            <View style={s.header}><View style={[s.inline, s.flex]}><Signal live /><Text style={s.kicker}>{t('liveHunt')} · {currentEvent?.title}</Text></View>
-              <NightPress style={s.close} accessibilityLabel={t('backToHunt')} onPress={close}><X color={secondary} size={25} strokeWidth={1.5} /></NightPress>
-            </View>
-            <View style={s.inline}><Clock size={18} color={amber} /><Text style={s.rowText}>{t('waitingTitle')}</Text></View>
-            <Text style={s.body}>{t('waitingText')}</Text>
-          </View>}
-        <View onLayout={e => { zoneY.current = Math.max(0, e.nativeEvent.layout.y - insets.top - 12); }}>
+        <View>
           <View style={s.section}>
             <NightPress style={s.row} onPress={() => setHuntMenuOpen(prev => !prev)} accessibilityState={{ expanded: huntMenuOpen }}>
               <Text style={s.rowText}>{t('huntTools')}</Text><Text style={s.detail}>{t('hintTokens')} · {hintTokens}/3</Text>
@@ -863,17 +923,40 @@ export default function HuntScreen() {
                 <ChevronRight size={16} color={muted} />
               </NightPress>
             </Animated.View>}
-            {eventZone && currentZoneRadius !== null && <View style={s.map}>
-              <View style={s.inline}><Signal live /><Text style={s.kicker}>{t('huntZoneLabel')}</Text></View>
-              <EventZoneMap centerLatitude={eventZone.centerLatitude} centerLongitude={eventZone.centerLongitude}
-                radiusMeters={currentZoneRadius} zoneName={eventZone.zoneName ?? undefined} />
-            </View>}
           </View>
-          {isLiveWithTicket && <HunterRadar nearbyCount={nearbyCount} nearbyHunters={nearbyHunters} heading={radarHeading} isRefreshing={radarRefreshing} />}
         </View>
+        <View style={s.section} onLayout={e => { zoneY.current = Math.max(0, e.nativeEvent.layout.y - insets.top - 12); }}>
+          {eventZone && currentZoneRadius !== null && <View style={s.map}>
+            <View style={s.inline}><Signal live /><Text style={s.kicker}>{t('huntZoneLabel')} · {meters(currentZoneRadius)}</Text></View>
+            <EventZoneMap centerLatitude={eventZone.centerLatitude} centerLongitude={eventZone.centerLongitude}
+              radiusMeters={currentZoneRadius} zoneName={eventZone.zoneName ?? undefined} />
+          </View>}
+        </View>
+        <View onLayout={e => { cluesY.current = Math.max(0, e.nativeEvent.layout.y - insets.top - 12); }}>
+          {liveClues.length ? <ClueDrop clues={liveClues} tokens={hintTokens} unlocked={unlockedHints} onHint={setShowHintConfirm} onZone={toZone} /> :
+            <View style={[s.section, s.waiting]}>
+              <View style={s.inline}><Clock size={18} color={amber} /><Text style={s.rowText}>{t('waitingTitle')}</Text></View>
+              <Text style={s.body}>{t('waitingText')}</Text>
+            </View>}
+        </View>
+        {isLiveWithTicket && <HunterRadar nearbyCount={nearbyCount} nearbyHunters={nearbyHunters} heading={radarHeading} isRefreshing={radarRefreshing} />}
       </ScrollView>
-      {notice && <Animated.View key={latestId} style={[s.notice, { top: insets.top + 8 }]} entering={reduced ? undefined : FadeInDown.duration(350)}>
-        <NightPress style={s.noticeButton} onPress={() => { setNotice(false); cluesScrollRef.current?.scrollTo({ y: 0, animated: !reduced }); }}>
+      {zoneAlert && <Animated.View key={zoneAlert.version} style={[s.zoneBanner, { top: insets.top + 6 }]}
+        entering={reduced ? undefined : FadeInDown.duration(320)} exiting={reduced ? undefined : FadeOut.duration(220)}
+        accessibilityLiveRegion="assertive">
+        <NightPress style={s.zoneBannerBody} onPress={() => setZoneAlert(null)} accessibilityLabel={`${t('zoneShrinking')}, ${meters(zoneAlert.from)} → ${meters(zoneAlert.to)}`}>
+          <Signal />
+          <View style={s.flex}>
+            <Text style={s.zoneBannerTitle} numberOfLines={1}>{t('zoneShrinking')}</Text>
+            <Text style={s.detail} numberOfLines={1}>{meters(zoneAlert.from)} → {meters(zoneAlert.to)}</Text>
+          </View>
+          <NightPress style={s.viewZone} onPress={() => { setZoneAlert(null); toZone(); }}>
+            <Text style={s.readMore}>{t('viewZone')}</Text>
+          </NightPress>
+        </NightPress>
+      </Animated.View>}
+      {notice && !zoneAlert && <Animated.View key={latestId} style={[s.notice, { top: insets.top + 8 }]} entering={reduced ? undefined : FadeInDown.duration(350)}>
+        <NightPress style={s.noticeButton} onPress={() => { setNotice(false); cluesScrollRef.current?.scrollTo({ y: cluesY.current, animated: !reduced }); }}>
           <Signal once /><Text style={s.detail}>{t('newClueReceived')}</Text>
         </NightPress>
       </Animated.View>}
@@ -891,13 +974,17 @@ export default function HuntScreen() {
   const date = currentEvent ? eventDate(currentEvent, language) : '';
   const completed = currentEvent?.status === 'completed';
   return <View style={s.container} onLayout={e => setViewport(e.nativeEvent.layout.height)}>
+    {/* The photo stays put; the hero text and the ink panel below scroll over it. */}
+    <View pointerEvents="none" style={[s.stickyPhoto, { height: heroHeight || viewport }]}>
+      <Skyline event={currentEvent} />
+    </View>
     <ScrollView refreshControl={refresh} showsVerticalScrollIndicator={false} contentInsetAdjustmentBehavior="never">
-      <View style={[s.hero, { minHeight: viewport, paddingTop: Math.max(insets.top + 130, viewport * 0.5) }]}>
-        <Skyline event={currentEvent} />
+      <View onLayout={e => setHeroHeight(e.nativeEvent.layout.height)}
+        style={[s.hero, { minHeight: viewport, paddingTop: Math.max(insets.top + 130, viewport * 0.5) }]}>
         <LinearGradient pointerEvents="none" colors={['#02020400', '#020204E8', ink]} style={s.shade} />
         {currentEvent ? <Animated.View key={currentEvent.id} entering={reduced ? undefined : FadeInDown.duration(500)} style={s.summary}>
           <View style={s.inline}>
-            {isHuntActive && <Signal live />}
+            {isHuntActive && <Signal alarm />}
             <Text style={s.kicker}>{isHuntActive ? t('liveNowPill') : completed ? t('completedPill') : t('nextHuntPill')}</Text>
             {!!countryName(currentEvent.country) && <Text style={s.detail}>{countryLabel(currentEvent.country)}</Text>}
           </View>
@@ -926,7 +1013,7 @@ export default function HuntScreen() {
           </> : <Text style={s.subtitle}>{t('noUpcomingHunts')}</Text>}
         </View>}
       </View>
-      <View style={s.below}>
+      <View style={s.below}><View style={s.belowInner}>
         {nextEvent && completed && nextEvent.id !== currentEvent?.id && <View style={s.paragraph}>
           <Text style={s.kicker}>{t('nextHuntPill')}</Text>
           <Text style={s.sheetTitle}>{nextEvent.city}</Text>
@@ -942,7 +1029,7 @@ export default function HuntScreen() {
           [t('step3Title'), t('step3Text')], [t('step4Title'), t('step4Text')]].map(([title, text], index) =>
           <View key={title} style={s.step}><Text style={s.number}>0{index + 1}</Text><View style={s.flex}><Text style={s.stepTitle}>{title}</Text><Text style={s.body}>{text}</Text></View></View>)}
         {isLoggedIn && <HuntHistory userId={user?.id ?? null} />}
-      </View>
+      </View></View>
     </ScrollView>
     {showPrizeModal && currentEvent && <PrizeSheet event={currentEvent} price={isEventFree ? sentence(t('free')) : price} onClose={() => setShowPrizeModal(false)} />}
     {calendarPrompt && <Sheet onClose={() => setCalendarPrompt(false)}>
@@ -989,12 +1076,15 @@ const s = StyleSheet.create({
   date: { fontSize: 17, lineHeight: 23, fontVariant: ['tabular-nums'], color: '#D8D8DD' },
   pool: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 9, paddingBottom: 4 },
   poolText: { flexShrink: 1, fontSize: 15.5, lineHeight: 22, color: secondary, fontVariant: ['tabular-nums'] },
+  prize: { color: amber, fontSize: 32, lineHeight: 38, fontWeight: '600', letterSpacing: -0.6, fontVariant: ['tabular-nums'] },
+  stickyPhoto: { position: 'absolute', top: 0, left: 0, right: 0 },
   dot: { height: 9, width: 9, borderRadius: 5, backgroundColor: amber },
   outline: { borderWidth: 1.45, borderRadius: 14, borderColor: amber, minHeight: 45, alignItems: 'center', justifyContent: 'center', marginTop: 15, paddingVertical: 10, paddingHorizontal: 14 },
   actionText: { color: amber, fontSize: 16, textAlign: 'center', fontWeight: '600' },
   disabled: { opacity: 0.48 },
   legalLink: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
-  below: { width: '100%', maxWidth: 620, paddingHorizontal: 23, paddingTop: 38, paddingBottom: 52, alignSelf: 'center' },
+  below: { width: '100%', paddingHorizontal: 23, paddingTop: 38, paddingBottom: 52, backgroundColor: ink },
+  belowInner: { width: '100%', maxWidth: 620, alignSelf: 'center' },
   step: { paddingVertical: 18, borderBottomColor: line, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 18 },
   number: { color: amber, fontSize: 13, letterSpacing: 1.3, paddingTop: 2 },
   stepTitle: { color: white, fontSize: 16, fontWeight: '500' },
@@ -1021,7 +1111,22 @@ const s = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 21, gap: 12 },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -9 },
   clueMeta: { color: secondary, fontSize: 14, marginTop: 6, fontVariant: ['tabular-nums'] },
-  clueText: { fontSize: 21, lineHeight: 29, color: white, fontWeight: '400', marginTop: 10, marginBottom: 22 },
+  clueText: { fontSize: 21, lineHeight: 29, color: white, fontWeight: '400', marginTop: 10, marginBottom: 6 },
+  clueCard: { height: 208, flexDirection: 'row', gap: 10 },
+  clueMediaBox: { width: '46%', borderRadius: 16, overflow: 'hidden', backgroundColor: '#141417' },
+  clueTextBox: { flex: 1, borderRadius: 16, backgroundColor: '#141417', padding: 16, justifyContent: 'space-between', overflow: 'hidden' },
+  clueTextTop: { flexShrink: 1, gap: 8 },
+  clueCardText: { color: white, fontSize: 17, lineHeight: 23, fontWeight: '600', flexShrink: 1 },
+  readMoreRow: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 8 },
+  readMore: { color: amber, fontSize: 15, fontWeight: '600' },
+  sheetMedia: { marginTop: 16 },
+  divider: { width: StyleSheet.hairlineWidth * 2, height: 18, backgroundColor: line },
+  liveCity: { color: white, fontSize: 16, fontWeight: '500', flexShrink: 1 },
+  waiting: { paddingVertical: 8 },
+  zoneBanner: { position: 'absolute', left: 14, right: 14, maxWidth: 620, alignSelf: 'center' },
+  zoneBannerBody: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#141417', borderRadius: 12, borderBottomWidth: 1.5, borderBottomColor: amber, paddingLeft: 16, paddingRight: 6, minHeight: 58 },
+  zoneBannerTitle: { color: white, fontSize: 13, letterSpacing: 2, fontWeight: '600', textTransform: 'uppercase' },
+  viewZone: { minHeight: 44, minWidth: 44, paddingHorizontal: 10, justifyContent: 'center' },
   revealed: { paddingVertical: 14, borderColor: line, borderTopWidth: StyleSheet.hairlineWidth },
   hint: { flexDirection: 'row', gap: 11, minHeight: 48, borderWidth: 1.1 },
   chips: { flexGrow: 1, justifyContent: 'space-evenly', alignItems: 'center', paddingTop: 21 },

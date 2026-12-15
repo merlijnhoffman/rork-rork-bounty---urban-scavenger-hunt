@@ -30,5 +30,6 @@ declare module 'https://esm.sh/@supabase/supabase-js@2' {
       };
     };
     from(table: string): SupabaseQueryBuilder;
+    storage: { from(bucket: string): SupabaseQueryBuilder };
   };
 }

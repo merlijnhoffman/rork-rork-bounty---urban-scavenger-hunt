@@ -1,5 +1,6 @@
--- BOUNTY: usernames and profile photos
+-- BOUNTY: usernames, profile photos and zone sync
 -- Paste into Supabase Dashboard → SQL Editor → Run. Safe to run more than once.
+-- Changes no existing rows except giving every zone version 0.
 
 -- 1. Profile columns -------------------------------------------------------
 alter table public.profiles add column if not exists username text;
@@ -70,3 +71,15 @@ do $$ begin
     for select to authenticated
     using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 exception when duplicate_object then null; end $$;
+
+-- 4. Zone sync between the admin app and the player app -------------------
+-- The admin app bumps zone_version and sets published_at when it confirms a
+-- zone change. Players react only when the version goes up.
+alter table public.event_zones add column if not exists current_radius numeric;
+alter table public.event_zones add column if not exists zone_version int not null default 0;
+alter table public.event_zones add column if not exists published_at timestamptz;
+
+-- Keep realtime updates flowing to players (no-op if already enabled).
+do $$ begin
+  alter publication supabase_realtime add table public.event_zones;
+exception when duplicate_object then null; when undefined_object then null; end $$;

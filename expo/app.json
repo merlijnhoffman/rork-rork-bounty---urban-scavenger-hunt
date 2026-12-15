@@ -14,7 +14,8 @@
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Bounty uses your location to guide you to hunt zones, measure distance to the target, and show your position on the map.",
         "NSLocationAlwaysUsageDescription": "Bounty uses your location to guide you to hunt zones, measure distance to the target, and show your position on the map.",
         "NSLocationWhenInUseUsageDescription": "Bounty uses your location to guide you to hunt zones, measure distance to the target, and show your position on the map.",
-        "NSCameraUsageDescription": "Bounty uses the camera to scan QR codes when connecting with other hunters during a live event.",
+        "NSCameraUsageDescription": "Bounty uses the camera to scan QR codes when connecting with other hunters during a live event, and to take your profile photo if you choose to.",
+        "NSPhotoLibraryUsageDescription": "Bounty lets you choose a photo from your library to use as your profile photo.",
         "UIBackgroundModes": [
           "location"
         ]
@@ -48,7 +49,14 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Bounty uses the camera to scan QR codes when connecting with other hunters during a live event."
+          "cameraPermission": "Bounty uses the camera to scan QR codes when connecting with other hunters during a live event, and to take your profile photo if you choose to."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Bounty lets you choose a photo from your library to use as your profile photo.",
+          "cameraPermission": "Bounty uses the camera to scan QR codes when connecting with other hunters during a live event, and to take your profile photo if you choose to."
         }
       ],
       [

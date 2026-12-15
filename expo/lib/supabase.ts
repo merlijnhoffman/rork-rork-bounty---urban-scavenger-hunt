@@ -313,6 +313,9 @@ export type Database = {
           zone_name: string | null;
           updated_at: string;
           created_at: string;
+          /** Bumped by the admin app on each confirmed zone change. */
+          zone_version?: number;
+          published_at?: string | null;
         };
         Insert: {
           event_id: string;
@@ -335,6 +338,8 @@ export type Database = {
           zone_name?: string | null;
           updated_at?: string;
           created_at?: string;
+          zone_version?: number;
+          published_at?: string | null;
         };
       };
       connection_codes: {

@@ -3,7 +3,7 @@ import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ChevronDown, ChevronRight, Clock, LogIn, LogOut, QrCode, ScanLine, Settings, Shield, ShieldCheck, User, UserPlus } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, Clock, LogIn, LogOut, QrCode, ScanLine, Settings, Shield, ShieldCheck, User, UserPen, UserPlus } from 'lucide-react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { useGameStore } from '@/store/game-store';
 import { useAuth } from '@/contexts/AuthContext';
@@ -15,6 +15,7 @@ import C from '@/constants/colors';
 import { BountyLogo } from '@/components/Brand';
 import { NightPress } from '@/components/NightPress';
 import { ProfileWins, PulseDot, useHuntCache } from '@/components/HuntHistory';
+import { useProfile } from '@/lib/profile';
 
 const HOLD_DURATION = 10000;
 
@@ -26,20 +27,10 @@ export default function ProfileScreen() {
   const reduced = useReducedMotion();
   const [securityOpen, setSecurityOpen] = useState(false);
 
-  const profileQuery = useQuery({
-    queryKey: ['user-profile', user?.id],
-    queryFn: async () => {
-      if (!user) return null;
-      const { data, error } = await supabase
-        .from('profiles').select('*').eq('id', user.id).maybeSingle();
-      if (error) {
-        console.error('Error fetching profile:', error.message || 'Unknown error');
-        return null;
-      }
-      return data;
-    },
-    enabled: !!user,
-  });
+  const profileQuery = useProfile(user?.id);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const avatarUrl = profileQuery.data?.avatar_url ?? null;
+  useEffect(() => setAvatarFailed(false), [avatarUrl]);
 
   const ticketQuery = useQuery({
     queryKey: ['user-ticket', user?.id, currentEvent?.id],
@@ -88,7 +79,7 @@ export default function ProfileScreen() {
 
   const email = user?.email || profileQuery.data?.email;
   const metadata = user?.user_metadata;
-  const candidates: unknown[] = [metadata?.full_name, metadata?.name, email?.split('@')[0]];
+  const candidates: unknown[] = [profileQuery.data?.username, metadata?.full_name, metadata?.name, email?.split('@')[0]];
   const name = candidates
     .find((value): value is string => typeof value === 'string' && !!value.trim())?.trim();
   const enter = (delay: number) => reduced ? undefined : FadeInDown.duration(360).delay(delay);
@@ -128,7 +119,9 @@ export default function ProfileScreen() {
             <Animated.View entering={enter(0)} style={s.identity}>
               <NightPress accessibilityLabel={t('tabProfile')} onPressIn={startHold} onPressOut={cancelHold} delayLongPress={HOLD_DURATION} hitSlop={12}>
                 <View style={s.avatar}>
-                  {name ? <Text style={s.initial}>{Array.from(name)[0].toUpperCase()}</Text> : <User color={C.dark.text} size={34} />}
+                  {avatarUrl && !avatarFailed ? (
+                    <Image accessible={false} source={{ uri: avatarUrl }} style={s.avatarImage} onError={() => setAvatarFailed(true)} />
+                  ) : name ? <Text style={s.initial}>{Array.from(name)[0].toUpperCase()}</Text> : <User color={C.dark.text} size={34} />}
                 </View>
                 <Animated.View style={[s.progress, holdStyle]} />
               </NightPress>
@@ -184,13 +177,14 @@ export default function ProfileScreen() {
 
             <Animated.View entering={enter(140)} style={s.links}>
               {[
+                { icon: UserPen, text: t('editProfile'), action: () => router.push('/edit-profile' as never) },
                 { icon: Settings, text: t('settingsTitle'), action: () => router.push('/settings') },
                 { icon: ShieldCheck, text: t('privacyPolicy'), action: () => router.push('/privacy') },
                 { icon: LogOut, text: t('signOut'), action: async () => { await signOut(); } },
               ].map(({ icon: Icon, text, action }, i) => (
                 <NightPress key={text} style={s.link} onPress={action}>
                   <Icon size={23} strokeWidth={1.5} color={C.dark.text} />
-                  <View style={[s.linkBody, i < 2 && s.divider]}>
+                  <View style={[s.linkBody, i < 3 && s.divider]}>
                     <Text style={s.rowLabel}>{text}</Text>
                     <ChevronRight size={19} color={C.dark.textMuted} />
                   </View>
@@ -212,6 +206,7 @@ const s = StyleSheet.create({
   content: { width: '100%', maxWidth: 570, alignSelf: 'center', flexGrow: 1, paddingHorizontal: 24, paddingBottom: 42 },
   identity: { alignItems: 'center', marginBottom: 33 },
   avatar: { width: 82, height: 82, borderRadius: 41, borderWidth: 1.5, borderColor: C.accent.primary, alignItems: 'center', justifyContent: 'center' },
+  avatarImage: { width: 76, height: 76, borderRadius: 38 },
   initial: { color: C.dark.text, fontSize: 37, fontWeight: '500' },
   progress: { position: 'absolute', bottom: -6, height: 2, backgroundColor: C.accent.primary },
   name: { color: C.dark.text, fontSize: 29, fontWeight: '500', textAlign: 'center', marginTop: 14 },

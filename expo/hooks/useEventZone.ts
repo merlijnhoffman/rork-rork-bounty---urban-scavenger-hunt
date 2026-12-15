@@ -16,7 +16,14 @@ export interface EventZone {
   currentRadius: number | null;
   zoneName: string | null;
   updatedAt: string;
+  /** Bumped by the admin app each time a zone change is confirmed. Null until the column exists. */
+  zoneVersion: number | null;
+  publishedAt: string | null;
 }
+
+const BASE_COLUMNS = 'event_id, center_latitude, center_longitude, initial_radius, narrowed_percent, current_radius, zone_name, updated_at';
+// Remembered after a failed select so older databases are not asked again.
+let versionColumnsMissing = false;
 
 export interface BountyLocation {
   eventId: string;
@@ -45,11 +52,18 @@ export function useEventZone(eventId: string | null | undefined, enabled: boolea
     queryKey: ['event-zone', eventId],
     queryFn: async () => {
       if (!eventId) return null;
-      const { data, error } = await supabase
+      const read = (columns: string) => supabase
         .from('event_zones')
-        .select('event_id, center_latitude, center_longitude, initial_radius, narrowed_percent, current_radius, zone_name, updated_at')
+        .select(columns)
         .eq('event_id', eventId)
         .maybeSingle();
+      let { data, error } = versionColumnsMissing
+        ? await read(BASE_COLUMNS)
+        : await read(`${BASE_COLUMNS}, zone_version, published_at`);
+      if (error && !versionColumnsMissing && /zone_version|published_at|column/i.test(error.message)) {
+        versionColumnsMissing = true;
+        ({ data, error } = await read(BASE_COLUMNS));
+      }
 
       if (error) {
         console.error('[useEventZone] fetch error:', error.message);
@@ -70,6 +84,9 @@ export function useEventZone(eventId: string | null | undefined, enabled: boolea
             : null,
         zoneName: (data as any).zone_name ?? null,
         updatedAt: (data as any).updated_at,
+        zoneVersion: (data as any).zone_version != null && !isNaN(Number((data as any).zone_version))
+          ? Number((data as any).zone_version) : null,
+        publishedAt: (data as any).published_at ?? null,
       };
       return zone;
     },

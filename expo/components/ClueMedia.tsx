@@ -30,11 +30,23 @@ interface ClueMediaProps {
   imageUrl?: string;
   videoUrl?: string;
   audioUrl?: string;
+  /** Fill a fixed-size parent with the clue's main media (image, else video, else audio), cropped to cover. */
+  fill?: boolean;
 }
 
-export default React.memo(function ClueMedia({ imageUrl, videoUrl, audioUrl }: ClueMediaProps) {
+export default React.memo(function ClueMedia({ imageUrl, videoUrl, audioUrl, fill }: ClueMediaProps) {
   const hasMedia = !!(imageUrl || videoUrl || audioUrl);
   if (!hasMedia) return null;
+
+  if (fill) {
+    return (
+      <View style={styles.fillContainer}>
+        {imageUrl ? <ClueImage key={imageUrl} url={imageUrl} fill />
+          : videoUrl ? <ClueVideo key={videoUrl} url={videoUrl} fill />
+          : audioUrl ? <ClueAudio key={audioUrl} url={audioUrl} fill /> : null}
+      </View>
+    );
+  }
 
   return (
     <View style={styles.mediaContainer}>
@@ -73,7 +85,7 @@ function useMediaSource(rawUrl: string) {
   return { uri, handleError };
 }
 
-function ClueImage({ url }: { url: string }) {
+function ClueImage({ url, fill }: { url: string; fill?: boolean }) {
   const {width} = useWindowDimensions();
   const reduced = useReducedMotion();
   const { t } = useLanguage();
@@ -102,7 +114,7 @@ function ClueImage({ url }: { url: string }) {
   return (
     <>
       <TouchableOpacity
-        style={styles.imageWrapper}
+        style={[styles.imageWrapper, fill && styles.fill]}
         onPress={() => setFullscreen(true)}
         activeOpacity={0.85}
       >
@@ -112,14 +124,14 @@ function ClueImage({ url }: { url: string }) {
           </View>
         )}
         {error ? (
-          <View style={styles.mediaError}>
+          <View style={[styles.mediaError, fill && styles.fill]}>
             <ImageIcon color={Colors.dark.textMuted} size={24} />
             <Text style={styles.mediaErrorText}>{t('failedImage')}</Text>
           </View>
         ) : (
           <Image
             source={{ uri }}
-            style={styles.clueImage}
+            style={fill ? styles.fillMedia : styles.clueImage}
             resizeMode="cover"
             onLoadStart={() => setLoading(true)}
             onLoad={() => setLoading(false)}
@@ -169,7 +181,7 @@ function ClueImage({ url }: { url: string }) {
   );
 }
 
-function ClueVideo({ url }: { url: string }) {
+function ClueVideo({ url, fill }: { url: string; fill?: boolean }) {
   const { t } = useLanguage();
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<boolean>(false);
@@ -209,7 +221,7 @@ function ClueVideo({ url }: { url: string }) {
 
   if (error) {
     return (
-      <View style={styles.mediaError}>
+      <View style={[styles.mediaError, fill && styles.fill]}>
         <Film color={Colors.dark.textMuted} size={24} />
         <Text style={styles.mediaErrorText}>{t('failedVideo')}</Text>
       </View>
@@ -217,7 +229,7 @@ function ClueVideo({ url }: { url: string }) {
   }
 
   return (
-    <View style={styles.videoWrapper}>
+    <View style={[styles.videoWrapper, fill && styles.fill]}>
       {loading && (
         <View style={styles.mediaLoading}>
           <ActivityIndicator color={Colors.accent.primary} size="small" />
@@ -225,8 +237,8 @@ function ClueVideo({ url }: { url: string }) {
       )}
       <VideoView
         player={player}
-        style={styles.clueVideo}
-        contentFit="contain"
+        style={fill ? styles.fillMedia : styles.clueVideo}
+        contentFit={fill ? 'cover' : 'contain'}
         nativeControls={true}
         fullscreenOptions={{ enable: true }}
       />
@@ -241,15 +253,15 @@ function ClueVideo({ url }: { url: string }) {
           </View>
         </TouchableOpacity>
       )}
-      <View style={styles.mediaLabel}>
+      {!fill && <View style={styles.mediaLabel}>
         <Film color={Colors.accent.primary} size={12} />
         <Text style={styles.mediaLabelText}>{t('mediaVideo')}</Text>
-      </View>
+      </View>}
     </View>
   );
 }
 
-function ClueAudio({ url }: { url: string }) {
+function ClueAudio({ url, fill }: { url: string; fill?: boolean }) {
   const { t } = useLanguage();
   const [error, setError] = useState<boolean>(false);
   const { uri, handleError } = useMediaSource(url);
@@ -312,7 +324,7 @@ function ClueAudio({ url }: { url: string }) {
 
   if (error) {
     return (
-      <View style={styles.mediaError}>
+      <View style={[styles.mediaError, fill && styles.fill]}>
         <VolumeX color={Colors.dark.textMuted} size={24} />
         <Text style={styles.mediaErrorText}>{t('failedAudio')}</Text>
       </View>
@@ -320,7 +332,7 @@ function ClueAudio({ url }: { url: string }) {
   }
 
   return (
-    <View style={styles.audioWrapper}>
+    <View style={[styles.audioWrapper, fill && styles.audioFill]}>
       <View style={styles.audioRow}>
         <TouchableOpacity
           style={styles.audioPlayButton}
@@ -349,7 +361,7 @@ function ClueAudio({ url }: { url: string }) {
           </View>
         </View>
 
-        <Volume2 color={Colors.accent.primary} size={16} />
+        {!fill && <Volume2 color={Colors.accent.primary} size={16} />}
       </View>
       <View style={styles.mediaLabel}>
         <Volume2 color={Colors.accent.primary} size={12} />
@@ -365,6 +377,24 @@ const styles = StyleSheet.create({
   mediaContainer: {
     gap: 10,
     marginBottom: 14,
+  },
+  fillContainer: {
+    flex: 1,
+  },
+  fill: {
+    flex: 1,
+    height: undefined,
+    borderRadius: 0,
+  },
+  fillMedia: {
+    width: '100%',
+    height: '100%',
+  },
+  audioFill: {
+    flex: 1,
+    justifyContent: 'center',
+    borderRadius: 0,
+    borderWidth: 0,
   },
   imageWrapper: {
     borderRadius: 12,

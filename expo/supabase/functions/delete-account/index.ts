@@ -53,6 +53,14 @@ serve(async (req: Request) => {
       .from('player_connections')
       .delete()
       .or(`generator_user_id.eq.${userId},scanner_user_id.eq.${userId}`);
+    // Profile photos live under avatars/<userId>/. Ignore errors if the bucket does not exist yet.
+    try {
+      const { data: avatarFiles } = await adminClient.storage.from('avatars').list(userId, { limit: 1000 });
+      const avatarPaths = (avatarFiles ?? []).map((file: { name: string }) => `${userId}/${file.name}`);
+      if (avatarPaths.length) await adminClient.storage.from('avatars').remove(avatarPaths);
+    } catch {
+      // Storage cleanup must never block account deletion.
+    }
     // Profile row last before the auth user.
     await adminClient.from('profiles').delete().eq('id', userId);
 

@@ -116,6 +116,12 @@ export default function PrivacyScreen() {
                 login, and service communications.
               </Text>
               <Text style={styles.bullet}>
+                <Text style={styles.bold}>Username &amp; profile photo (optional)</Text> &ndash;
+                shown only on your own profile. They are never shown to other players: on the
+                Hunter Radar you stay an anonymous dot. You can change or remove them at any time
+                in Edit Profile, and they are deleted when you delete your account.
+              </Text>
+              <Text style={styles.bullet}>
                 <Text style={styles.bold}>Precise &amp; coarse location</Text> &ndash; core
                 hunt functionality: tracking your position during active bounty hunts.
                 Location is only collected while the app is in use or, with your permission,
@@ -229,7 +235,7 @@ export default function PrivacyScreen() {
               </Text>
               <Text style={styles.bullet}>
                 <Text style={styles.bold}>Right to rectification (Art. 16)</Text> &ndash;
-                Correct inaccurate data. Update your profile in Settings.
+                Correct inaccurate data. Update your username and photo in Profile → Edit Profile.
               </Text>
               <Text style={styles.bullet}>
                 <Text style={styles.bold}>Right to erasure (Art. 17)</Text> &ndash;
