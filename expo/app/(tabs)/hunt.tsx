@@ -246,30 +246,61 @@ function ClueDrop({ clues, tokens, unlocked, onHint, onZone }: {
   const [reading, setReading] = useState(false);
   const latest = clues[clues.length - 1];
   const rail = useRef<ScrollViewInstance>(null);
+  const pager = useRef<ScrollViewInstance>(null);
+  const [width, setWidth] = useState(0);
+  // Cards are a touch narrower than the screen so the next one peeks in, inviting a swipe.
+  const peek = clues.length > 1 ? 28 : 0;
+  const cardWidth = Math.max(0, width - 40 - peek);
+  const step = cardWidth + 12;
+  const index = selected ? clues.findIndex(c => c.id === selected) : -1;
+  const current = index >= 0 ? index : clues.length - 1;
+  const clue = clues[current];
   useEffect(() => {
     setSelected(undefined);
     rail.current?.scrollToEnd({ animated: !reduced });
+    pager.current?.scrollToEnd({ animated: !reduced });
   }, [latest?.id, reduced]);
-  const index = selected ? clues.findIndex(c => c.id === selected) : -1;
-  const clue = index >= 0 ? clues[index] : latest;
-  const stamp = new Date(clue.timestamp);
-  const time = Number.isFinite(stamp.getTime()) ? stamp.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
-  const label = `${t('clueLabel', { n: index >= 0 ? index + 1 : clues.length })}${time ? ` · ${time}` : ''}`;
-  const hasMedia = !!(clue.imageUrl || clue.videoUrl || clue.audioUrl);
-  return <View style={s.section}>
-    {/* Fixed-size card: media is cropped to fill it and text is clamped, so the layout never jumps. */}
-    <Animated.View key={clue.id} entering={reduced ? undefined : FadeIn.duration(650)} accessibilityLiveRegion="polite" style={s.clueCard}>
-      {hasMedia && <View style={s.clueMediaBox}>
-        <ClueMedia fill imageUrl={clue.imageUrl} videoUrl={clue.videoUrl} audioUrl={clue.audioUrl} />
-      </View>}
-      <NightPress style={s.clueTextBox} onPress={() => setReading(true)} accessibilityHint={t('readMore')}>
-        <View style={s.clueTextTop}>
-          <Text style={s.kicker} numberOfLines={1}>{label}</Text>
-          {!!clue.text && <Text style={s.clueCardText} numberOfLines={hasMedia ? 4 : 5}>{clue.text}</Text>}
-        </View>
-        <View style={s.readMoreRow}><Text style={s.readMore}>{t('readMore')}</Text><ChevronRight size={16} color={amber} /></View>
-      </NightPress>
-    </Animated.View>
+  const show = (i: number, animated = !reduced) => {
+    const next = clues[Math.max(0, Math.min(clues.length - 1, i))];
+    if (!next) return;
+    setSelected(next.id);
+    pager.current?.scrollTo({ x: Math.max(0, clues.indexOf(next)) * step, animated });
+  };
+  const labelFor = (item: Clue, i: number) => {
+    const stamp = new Date(item.timestamp);
+    const time = Number.isFinite(stamp.getTime()) ? stamp.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+    return `${t('clueLabel', { n: i + 1 })}${time ? ` · ${time}` : ''}`;
+  };
+  const label = labelFor(clue, current);
+  return <View style={s.section} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
+    {/* Fixed-size cards in a swipeable row: media is cropped to fill and text is clamped, so the layout never jumps. */}
+    {width > 0 && <ScrollView ref={pager} horizontal showsHorizontalScrollIndicator={false} style={s.pager}
+      contentContainerStyle={s.pagerContent} snapToInterval={step} decelerationRate="fast" disableIntervalMomentum
+      onContentSizeChange={() => { if (!selected) pager.current?.scrollToEnd({ animated: false }); }}
+      onMomentumScrollEnd={e => {
+        const i = Math.round(e.nativeEvent.contentOffset.x / step);
+        const next = clues[Math.max(0, Math.min(clues.length - 1, i))];
+        if (next && next.id !== clue.id) setSelected(next.id);
+      }}>
+      {clues.map((item, i) => {
+        const hasMedia = !!(item.imageUrl || item.videoUrl || item.audioUrl);
+        // Only the cards next to the visible one load their media, so videos never pile up.
+        const near = Math.abs(i - current) <= 1;
+        return <Animated.View key={item.id} entering={reduced ? undefined : FadeIn.duration(650)}
+          accessibilityLiveRegion={i === clues.length - 1 ? 'polite' : 'none'} style={[s.clueCard, { width: cardWidth }]}>
+          {hasMedia && <View style={s.clueMediaBox}>
+            {near && <ClueMedia fill imageUrl={item.imageUrl} videoUrl={item.videoUrl} audioUrl={item.audioUrl} />}
+          </View>}
+          <NightPress style={s.clueTextBox} onPress={() => { show(i); setReading(true); }} accessibilityHint={t('readMore')}>
+            <View style={s.clueTextTop}>
+              <Text style={s.kicker} numberOfLines={1}>{labelFor(item, i)}</Text>
+              {!!item.text && <Text style={s.clueCardText} numberOfLines={hasMedia ? 4 : 5}>{item.text}</Text>}
+            </View>
+            <View style={s.readMoreRow}><Text style={s.readMore}>{t('readMore')}</Text><ChevronRight size={16} color={amber} /></View>
+          </NightPress>
+        </Animated.View>;
+      })}
+    </ScrollView>}
     <Animated.View key={`${clue.id}-hint`} entering={reduced ? undefined : FadeIn.duration(650)}>
       {!!clue.hint && (unlocked.has(clue.id) ? <View style={s.revealed}>
         <View style={s.inline}><Lightbulb color={amber} size={16} /><Text style={s.kicker}>{t('hint')}</Text></View>
@@ -284,7 +315,7 @@ function ClueDrop({ clues, tokens, unlocked, onHint, onZone }: {
       onContentSizeChange={() => rail.current?.scrollToEnd({ animated: false })}>
       {clues.map((item, i) => <Animated.View key={item.id} style={s.inline} entering={reduced ? undefined : FadeInDown.duration(360)}>
         {i !== 0 && <View style={s.join} />}
-        <NightPress style={s.chipHit} accessibilityState={{ selected: clue.id === item.id }} onPress={() => setSelected(item.id)}>
+        <NightPress style={s.chipHit} accessibilityState={{ selected: clue.id === item.id }} onPress={() => show(i)}>
           <View style={[s.chip, clue.id === item.id && s.activeChip]}><Text style={[s.chipText, clue.id === item.id && { color: ink }]}>{String(item.order ?? i + 1).padStart(2, '0')}</Text></View>
         </NightPress>
       </Animated.View>)}
@@ -1133,6 +1164,8 @@ const s = StyleSheet.create({
   clueMeta: { color: secondary, fontSize: 14, marginTop: 6, fontVariant: ['tabular-nums'] },
   clueText: { fontSize: 21, lineHeight: 29, color: white, fontWeight: '400', marginTop: 10, marginBottom: 6 },
   clueCard: { height: 208, flexDirection: 'row', gap: 10 },
+  pager: { marginHorizontal: -20 },
+  pagerContent: { paddingHorizontal: 20, gap: 12 },
   clueMediaBox: { width: '46%', borderRadius: 16, overflow: 'hidden', backgroundColor: '#141417' },
   clueTextBox: { flex: 1, borderRadius: 16, backgroundColor: '#141417', padding: 16, justifyContent: 'space-between', overflow: 'hidden' },
   clueTextTop: { flexShrink: 1, gap: 8 },
