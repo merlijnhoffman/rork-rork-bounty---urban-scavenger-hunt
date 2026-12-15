@@ -897,7 +897,7 @@ export default function HuntScreen() {
         <View style={[s.section, s.header]}>
           <View style={[s.inline, s.flex]}>
             <Signal alarm /><Text style={s.kicker} numberOfLines={1}>{t('liveNowPill')}</Text>
-            {!!currentEvent?.title && <><View style={s.divider} /><Text style={s.liveCity} numberOfLines={1}>{currentEvent.title}</Text></>}
+            {!!currentEvent?.title && <><View style={s.divider} /><Text style={s.liveCity} numberOfLines={1} accessibilityRole="header">{currentEvent.title}</Text></>}
           </View>
           <NightPress style={s.close} accessibilityLabel={t('backToHunt')} onPress={close}><X color={secondary} size={25} strokeWidth={1.5} /></NightPress>
         </View>
@@ -907,12 +907,15 @@ export default function HuntScreen() {
           <Text style={s.subtitle}>{eventWinner.winnerUserId === user?.id ? t('youWon') : t('foundTheBounty', { name: eventWinner.winnerEmail || t('aHunter') })}</Text>
         </View>}
         <View>
-          <View style={s.section}>
-            <NightPress style={s.row} onPress={() => setHuntMenuOpen(prev => !prev)} accessibilityState={{ expanded: huntMenuOpen }}>
-              <Text style={s.rowText}>{t('huntTools')}</Text><Text style={s.detail}>{t('hintTokens')} · {hintTokens}/3</Text>
-              {huntMenuOpen ? <ChevronUp size={17} color={amber} /> : <ChevronDown size={17} color={amber} />}
+          <View style={[s.toolsCard, huntMenuOpen && s.toolsCardOpen]}>
+            <NightPress style={s.toolsHead} onPress={() => setHuntMenuOpen(prev => !prev)} accessibilityRole="button" accessibilityState={{ expanded: huntMenuOpen }}
+              accessibilityLabel={`${t('huntTools')}, ${t('hintTokens')} ${hintTokens}/3`}>
+              <Crosshair size={18} color={amber} />
+              <Text style={s.rowText}>{t('huntTools')}</Text>
+              <View style={s.tokenPill}><Lightbulb size={13} color={amber} /><Text style={s.tokenText}>{hintTokens}/3</Text></View>
+              <View style={s.chevron}>{huntMenuOpen ? <ChevronUp size={16} color={white} /> : <ChevronDown size={16} color={white} />}</View>
             </NightPress>
-            {huntMenuOpen && <Animated.View entering={reduced ? undefined : FadeIn.duration(220)}>
+            {huntMenuOpen && <Animated.View style={s.toolsList} entering={reduced ? undefined : FadeIn.duration(220)}>
               <NightPress style={s.row} onPress={handleDistanceMeter} disabled={distanceMeterUsed || isCalculatingDistance}>
                 <Navigation size={18} color={distanceMeterUsed ? muted : amber} />
                 <Text style={s.rowText}>{isCalculatingDistance ? t('calculating') : distanceMeterUsed ? t('distanceMeterUsed') : t('useDistanceMeter')}</Text>
@@ -922,7 +925,7 @@ export default function HuntScreen() {
                 <Text style={s.rowText}>{t('metersAway', { n: measuredDistance })}</Text>
                 {isBountyActive && <><Signal live /><Text style={s.detail}>{t('live')}</Text></>}
               </View>}
-              <NightPress style={s.row} onPress={() => setShowConnectModal(true)}><Users size={18} color={amber} />
+              <NightPress style={[s.row, { borderBottomWidth: 0 }]} onPress={() => setShowConnectModal(true)}><Users size={18} color={amber} />
                 <Text style={s.rowText}>{t('connectWithHunters')}</Text>{connectionsCount > 0 && <Text style={s.detail}>{connectionsCount}</Text>}
                 <ChevronRight size={16} color={muted} />
               </NightPress>
@@ -1117,8 +1120,15 @@ const s = StyleSheet.create({
   link: { color: secondary, fontSize: 13, textDecorationLine: 'underline' },
   liveBody: { maxWidth: 620, width: '100%', alignSelf: 'center', paddingBottom: 36 },
   section: { paddingHorizontal: 20 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 12 },
-  headerRule: { height: StyleSheet.hairlineWidth, backgroundColor: line, marginHorizontal: 20, marginBottom: 2 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 10, gap: 12 },
+  headerRule: { height: StyleSheet.hairlineWidth, backgroundColor: line, marginBottom: 16 },
+  toolsCard: { marginHorizontal: 20, borderRadius: 14, backgroundColor: '#141417', borderWidth: StyleSheet.hairlineWidth, borderColor: line, overflow: 'hidden' },
+  toolsCardOpen: { backgroundColor: '#1B1B1F' },
+  toolsHead: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, paddingHorizontal: 14 },
+  toolsList: { paddingHorizontal: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
+  tokenPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, height: 26, borderRadius: 13, backgroundColor: '#FAB01C1F' },
+  tokenText: { color: amber, fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  chevron: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF14' },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -9 },
   clueMeta: { color: secondary, fontSize: 14, marginTop: 6, fontVariant: ['tabular-nums'] },
   clueText: { fontSize: 21, lineHeight: 29, color: white, fontWeight: '400', marginTop: 10, marginBottom: 6 },
@@ -1131,7 +1141,7 @@ const s = StyleSheet.create({
   readMore: { color: amber, fontSize: 15, fontWeight: '600' },
   sheetMedia: { marginTop: 16 },
   divider: { width: StyleSheet.hairlineWidth * 2, height: 18, backgroundColor: line },
-  liveCity: { color: white, fontSize: 16, fontWeight: '500', flexShrink: 1 },
+  liveCity: { color: white, fontSize: 22, fontWeight: '600', letterSpacing: -0.3, flexShrink: 1 },
   // The map above ends with 21 pt of padding; matching it below centres the text before the radar.
   waiting: { paddingTop: 0, paddingBottom: 21 },
   zoneBanner: { position: 'absolute', left: 14, right: 14, maxWidth: 620, alignSelf: 'center' },
