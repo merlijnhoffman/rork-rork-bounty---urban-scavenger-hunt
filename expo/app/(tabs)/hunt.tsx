@@ -92,7 +92,7 @@ function Countdown({ start }: { start: string }) {
   }, []);
   const diff = Math.floor((Date.parse(start) - now) / 1000);
   if (!Number.isFinite(diff)) return null;
-  if (diff <= 0) return <Text> · {t('starting').toLowerCase()}</Text>;
+  if (diff <= 0) return <Text style={s.countdown}>{sentence(t('starting'))}</Text>;
   const days = Math.floor(diff / 86400);
   const hours = Math.floor(diff / 3600) % 24;
   const minutes = Math.floor(diff / 60) % 60;
@@ -102,7 +102,7 @@ function Countdown({ start }: { start: string }) {
   const hour = language === 'nl' ? 'u' : 'h';
   const clock = `${pad(hours)}${hour} ${pad(minutes)}m ${pad(seconds)}s`;
   const remaining = days ? `${days}${day} ${clock}` : clock;
-  return <Text> · {t('startsIn').toLowerCase()} {remaining}</Text>;
+  return <Text style={s.countdown}>{sentence(t('startsIn'))} {remaining}</Text>;
 }
 
 const red = '#E5484D';
@@ -141,9 +141,13 @@ function PoolSummary({ event }: { event: GameEvent }) {
   useAnimatedReaction(() => Math.round(amount.value * 100), (cents, last) => {
     if (cents !== last) scheduleOnRN(setShown, cents / 100);
   });
-  return <View style={s.flex} accessible accessibilityLabel={`${money(event.prize)} ${t('prizePoolTitle').toLowerCase()}`}>
-    <Text style={s.prize}>{money(shown)}</Text>
-    <Text style={s.poolText}>{t('prizePoolTitle').toLowerCase()} · {t('huntersJoined', { count: event.playerCount })}</Text>
+  return <View style={s.flex} accessible accessibilityLabel={`${money(event.prize)} ${t('prizePoolTitle').toLowerCase()}, ${t('huntersJoined', { count: event.playerCount })}`}>
+    <View style={s.prizeRow}>
+      <View style={s.dot} />
+      <Text style={s.prize}>{money(shown)}</Text>
+      <Text style={s.prizeLabel} numberOfLines={1}>{t('prizePoolTitle').toLowerCase()}</Text>
+    </View>
+    <Text style={s.poolText}>{t('huntersJoined', { count: event.playerCount })}</Text>
   </View>;
 }
 
@@ -991,10 +995,11 @@ export default function HuntScreen() {
           <Text style={s.city} accessibilityRole="header">{currentEvent.title}</Text>
           <View style={s.underline}><SpeedLine width={82} color={currentEvent.accentColor || amber} /></View>
           {!isHuntActive && !!date && <NightPress testID="event-datetime-add-calendar" onPress={handleDateTimePress} accessibilityHint={t('addToCalendar')} style={s.dateHit}>
-            <Text style={s.date}>{date}{!completed && <Countdown start={currentEvent.startTime} />}</Text>
+            <Text style={s.date}>{date}</Text>
+            {!completed && <Countdown start={currentEvent.startTime} />}
           </NightPress>}
           <NightPress style={s.pool} onPress={() => setShowPrizeModal(true)} accessibilityHint={t('prizeDetailsTitle')}>
-            <View style={s.dot} /><PoolSummary event={currentEvent} />
+            <PoolSummary event={currentEvent} />
           </NightPress>
           {!!rcPurchaseError && <Text style={s.body}>{rcPurchaseError}</Text>}
           {!isLoggedIn ? <Action title={t('signupToClaim')} onPress={handlePurchaseTicket} /> : !hasTicket ?
@@ -1075,7 +1080,10 @@ const s = StyleSheet.create({
   dateHit: { minHeight: 34, justifyContent: 'center' },
   date: { fontSize: 17, lineHeight: 23, fontVariant: ['tabular-nums'], color: '#D8D8DD' },
   pool: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 9, paddingBottom: 4 },
-  poolText: { flexShrink: 1, fontSize: 15.5, lineHeight: 22, color: secondary, fontVariant: ['tabular-nums'] },
+  poolText: { flexShrink: 1, fontSize: 15.5, lineHeight: 22, color: secondary, fontVariant: ['tabular-nums'], marginLeft: 18 },
+  prizeRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  prizeLabel: { flexShrink: 1, fontSize: 15.5, lineHeight: 22, color: secondary, marginTop: 6 },
+  countdown: { fontSize: 17, lineHeight: 23, fontVariant: ['tabular-nums'], color: secondary, marginTop: 2 },
   prize: { color: amber, fontSize: 32, lineHeight: 38, fontWeight: '600', letterSpacing: -0.6, fontVariant: ['tabular-nums'] },
   stickyPhoto: { position: 'absolute', top: 0, left: 0, right: 0 },
   dot: { height: 9, width: 9, borderRadius: 5, backgroundColor: amber },
