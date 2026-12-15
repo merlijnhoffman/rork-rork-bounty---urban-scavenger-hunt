@@ -211,7 +211,7 @@ function PrizeSheet({ event, price, onClose }: { event: GameEvent; price: string
   ];
   return <Sheet onClose={onClose}>
     <Text style={s.kicker}>{t('prizeDetailsTitle')}</Text>
-    <Text style={s.sheetTitle}>{money(event.prize)} — {t('cashPrize').toLowerCase()}</Text>
+    <Text style={s.sheetTitle}><Text style={{ color: amber, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{money(event.prize)}</Text> — {t('cashPrize').toLowerCase()}</Text>
     <Text style={s.subtitle}>{t('poolPerTicket', { amount: money(event.prizePerTicket) })}</Text>
     <View style={s.rule} />
     {rows.map(({ icon: Icon, label }, i) => <Animated.View key={label} style={s.row}
