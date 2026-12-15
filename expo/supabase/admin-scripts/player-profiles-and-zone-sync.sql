@@ -2,6 +2,20 @@
 -- Paste into Supabase Dashboard → SQL Editor → Run. Safe to run more than once.
 -- Changes no existing rows except giving every zone version 0.
 
+-- 0. Profiles table (created only if it does not exist yet) ---------------
+-- One row per signed-in player, keyed on their Supabase Auth user id.
+-- The app already writes id + email here on sign-up and sign-in.
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  email text,
+  phone_number text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz default now()
+);
+alter table public.profiles add column if not exists email text;
+alter table public.profiles add column if not exists phone_number text;
+alter table public.profiles add column if not exists created_at timestamptz default now();
+
 -- 1. Profile columns -------------------------------------------------------
 alter table public.profiles add column if not exists username text;
 alter table public.profiles add column if not exists avatar_url text;
