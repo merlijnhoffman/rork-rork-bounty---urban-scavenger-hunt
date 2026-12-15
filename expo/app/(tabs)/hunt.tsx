@@ -142,12 +142,11 @@ function PoolSummary({ event }: { event: GameEvent }) {
     if (cents !== last) scheduleOnRN(setShown, cents / 100);
   });
   return <View style={s.flex} accessible accessibilityLabel={`${money(event.prize)} ${t('prizePoolTitle').toLowerCase()}, ${t('huntersJoined', { count: event.playerCount })}`}>
+    <Text style={s.poolText}>{t('huntersJoined', { count: event.playerCount })}</Text>
     <View style={s.prizeRow}>
-      <View style={s.dot} />
       <Text style={s.prize}>{money(shown)}</Text>
       <Text style={s.prizeLabel} numberOfLines={1}>{t('prizePoolTitle').toLowerCase()}</Text>
     </View>
-    <Text style={s.poolText}>{t('huntersJoined', { count: event.playerCount })}</Text>
   </View>;
 }
 
@@ -1077,13 +1076,13 @@ const s = StyleSheet.create({
   kicker: { color: secondary, fontSize: 13, letterSpacing: 2.45, fontWeight: '500', textTransform: 'uppercase', flexShrink: 1 },
   city: { color: white, fontSize: 39, letterSpacing: -0.7, fontWeight: '400', marginTop: 4 },
   underline: { marginTop: 6, marginBottom: 5 },
-  dateHit: { minHeight: 34, justifyContent: 'center' },
+  dateHit: { minHeight: 34, justifyContent: 'center', paddingBottom: 14, marginBottom: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#FFFFFF24' },
   date: { fontSize: 17, lineHeight: 23, fontVariant: ['tabular-nums'], color: '#D8D8DD' },
-  pool: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 9, paddingBottom: 4 },
-  poolText: { flexShrink: 1, fontSize: 15.5, lineHeight: 22, color: secondary, fontVariant: ['tabular-nums'], marginLeft: 18 },
-  prizeRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  prizeLabel: { flexShrink: 1, fontSize: 15.5, lineHeight: 22, color: secondary, marginTop: 6 },
-  countdown: { fontSize: 17, lineHeight: 23, fontVariant: ['tabular-nums'], color: secondary, marginTop: 2 },
+  pool: { minHeight: 36, flexDirection: 'row', alignItems: 'center', paddingBottom: 6 },
+  poolText: { color: secondary, fontSize: 12.5, letterSpacing: 1.6, fontWeight: '500', textTransform: 'uppercase', fontVariant: ['tabular-nums'], marginBottom: 2 },
+  prizeRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  prizeLabel: { flexShrink: 1, fontSize: 15, color: secondary },
+  countdown: { fontSize: 15, lineHeight: 21, fontVariant: ['tabular-nums'], color: secondary, marginTop: 3 },
   prize: { color: amber, fontSize: 32, lineHeight: 38, fontWeight: '600', letterSpacing: -0.6, fontVariant: ['tabular-nums'] },
   stickyPhoto: { position: 'absolute', top: 0, left: 0, right: 0 },
   dot: { height: 9, width: 9, borderRadius: 5, backgroundColor: amber },
