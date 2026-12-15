@@ -132,10 +132,6 @@ export default function ProfileScreen() {
 
             <Animated.View entering={enter(70)}>
               <View style={s.row}>
-                <Text style={s.rowLabel}>{t('accountStatus')}</Text>
-                <Text style={[s.badge, !user.email_confirmed_at && s.accent]}>{user.email_confirmed_at ? t('verified') : t('notVerified')}</Text>
-              </View>
-              <View style={s.row}>
                 {hasTicket && <View style={s.edge} />}
                 <Text style={s.rowLabel}>{t('ticketStatus')}</Text>
                 {ticketQuery.isLoading ? <PulseDot /> : ticketQuery.isError && !ticketQuery.data ? (
