@@ -931,11 +931,12 @@ export default function HuntScreen() {
         </View>
         <View style={s.section} onLayout={e => { zoneY.current = Math.max(0, e.nativeEvent.layout.y - insets.top - 12); }}>
           {eventZone && currentZoneRadius !== null && <View style={s.map}>
-            <View style={s.inline}><Signal live /><Text style={s.kicker}>{t('huntZoneLabel')} · {meters(currentZoneRadius)}</Text></View>
+            <Text style={s.kicker}>{t('huntZoneLabel')} · {meters(currentZoneRadius)}</Text>
             <EventZoneMap centerLatitude={eventZone.centerLatitude} centerLongitude={eventZone.centerLongitude}
-              radiusMeters={currentZoneRadius} zoneName={eventZone.zoneName ?? undefined} />
+              radiusMeters={currentZoneRadius} zoneName={eventZone.zoneName ?? undefined} hideDivider />
           </View>}
         </View>
+        {eventZone && currentZoneRadius !== null && <View style={s.zoneRule} />}
         <View onLayout={e => { cluesY.current = Math.max(0, e.nativeEvent.layout.y - insets.top - 12); }}>
           {liveClues.length ? <ClueDrop clues={liveClues} tokens={hintTokens} unlocked={unlockedHints} onHint={setShowHintConfirm} onZone={toZone} /> :
             <View style={[s.section, s.waiting]}>
@@ -1147,7 +1148,8 @@ const s = StyleSheet.create({
   activeChip: { backgroundColor: amber, borderColor: amber },
   ticks: { flexDirection: 'row', marginHorizontal: 20, marginVertical: 16, alignItems: 'center', justifyContent: 'space-between' },
   tick: { width: 1, height: 4, backgroundColor: line },
-  map: { gap: 14, paddingVertical: 21 },
+  map: { gap: 14, paddingTop: 21, paddingBottom: 12 },
+  zoneRule: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.dark.border, marginBottom: 21 },
   winner: { marginBottom: 18, marginHorizontal: 20, borderLeftWidth: 2, borderLeftColor: amber, paddingLeft: 14 },
   notice: { position: 'absolute', alignSelf: 'center' },
   noticeButton: { flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: '#1B1B1F', borderColor: line, borderWidth: StyleSheet.hairlineWidth, paddingVertical: 12, paddingHorizontal: 18, borderRadius: 14 },

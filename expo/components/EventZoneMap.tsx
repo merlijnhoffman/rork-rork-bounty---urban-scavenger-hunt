@@ -13,6 +13,8 @@ interface EventZoneMapProps {
   bountyLongitude?: number | null;
   /** Whether the bounty is actively broadcasting (affects marker styling) */
   bountyActive?: boolean;
+  /** Hide the built-in bottom border when the parent draws its own full-width divider */
+  hideDivider?: boolean;
 }
 
 const AMBER = Colors.accent.primary;
@@ -25,6 +27,7 @@ export default function EventZoneMap({
   bountyLatitude,
   bountyLongitude,
   bountyActive,
+  hideDivider,
 }: EventZoneMapProps) {
   const [mapLoaded, setMapLoaded] = useState<boolean>(false);
   const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(null);
@@ -310,7 +313,7 @@ export default function EventZoneMap({
   const mapDataUri = `data:text/html;charset=utf-8,${encodeURIComponent(mapHtml)}`;
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, hideDivider && { borderBottomWidth: 0 }]}>
       <View style={styles.mapWrapper}>
         {!mapLoaded ? (
           <View style={styles.loading}>
