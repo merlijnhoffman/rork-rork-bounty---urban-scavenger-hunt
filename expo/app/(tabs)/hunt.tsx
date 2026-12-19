@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import Animated, {
   FadeIn, FadeInDown, FadeOut, SlideInDown, cancelAnimation, useAnimatedStyle, useReducedMotion,
-  useSharedValue, withRepeat, withSequence, withTiming, useAnimatedReaction,
+  useSharedValue, withRepeat, withSequence, withTiming, useAnimatedReaction, type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -238,6 +238,21 @@ function PrizeSheet({ event, price, onClose }: { event: GameEvent; price: string
   </Sheet>;
 }
 
+const CARD_SIDE = 24;
+const CARD_GAP = 10;
+const CHIP = 44;
+const CHIP_JOIN = 13;
+
+// Wraps one clue card: the card in view is full size, its neighbours dim and shrink slightly,
+// so it is always obvious which clue you are on and that the next one is a separate card.
+function ClueFrame({ pos, i, width, reduced, children }: React.PropsWithChildren<{ pos: SharedValue<number>; i: number; width: number; reduced: boolean }>) {
+  const style = useAnimatedStyle(() => {
+    const d = Math.min(1, Math.abs(pos.value - i));
+    return { opacity: 1 - d * 0.55, transform: [{ scale: reduced ? 1 : 1 - d * 0.05 }] };
+  });
+  return <Animated.View style={[{ width }, style]}>{children}</Animated.View>;
+}
+
 function ClueDrop({ clues, tokens, unlocked, onHint }: {
   clues: Clue[]; tokens: number; unlocked: Set<string>; onHint: (id: string) => void;
 }) {
@@ -249,106 +264,82 @@ function ClueDrop({ clues, tokens, unlocked, onHint }: {
   const rail = useRef<ScrollViewInstance>(null);
   const pager = useRef<ScrollViewInstance>(null);
   const [width, setWidth] = useState(0);
-  // Cards are a touch narrower than the screen so the next one peeks in, inviting a swipe.
-  const peek = clues.length > 1 ? 28 : 0;
-  const cardWidth = Math.max(0, width - 40 - peek);
-  const step = cardWidth + 12;
-  const index = selected ? clues.findIndex(c => c.id === selected) : -1;
-  const current = index >= 0 ? index : clues.length - 1;
-  const clue = clues[current];
-  // `pos` is the pager position in cards (fractional mid-swipe); the gold marker under the numbers follows it.
-  const pos = useSharedValue(clues.length - 1);
-  const railX = useSharedValue(0);
-  const [centers, setCenters] = useState<number[]>([]);
   const [railWidth, setRailWidth] = useState(0);
-  const [ticksWidth, setTicksWidth] = useState(0);
-  const drag = useRef({ from: 0, current, step, count: clues.length });
-  drag.current.current = current;
-  drag.current.step = step;
-  drag.current.count = clues.length;
-  const follow = (i: number) => {
-    const c = centers[i];
-    if (c !== undefined && railWidth > 0) rail.current?.scrollTo({ x: Math.max(0, c - railWidth / 2), animated: !reduced });
-  };
+  const count = clues.length;
+  // The pager is as wide as the screen (the section has 20 pt padding each side). Cards are centred
+  // with an equal sliver of the previous and next card showing on both sides.
+  const screenWidth = width + 40;
+  const cardWidth = Math.max(0, screenWidth - CARD_SIDE * 2);
+  const step = cardWidth + CARD_GAP;
+  const index = selected ? clues.findIndex(c => c.id === selected) : -1;
+  const current = index >= 0 ? index : count - 1;
+  const clue = clues[current];
+  const pos = useSharedValue(count - 1);
+  const pitch = CHIP + CHIP_JOIN;
+  const railContent = count * CHIP + (count - 1) * CHIP_JOIN;
+  const railPad = Math.max(0, (railWidth - railContent) / 2);
   useEffect(() => {
     setSelected(undefined);
-    pos.value = reduced ? clues.length - 1 : withTiming(clues.length - 1, { duration: 300 });
-    rail.current?.scrollToEnd({ animated: !reduced });
     pager.current?.scrollToEnd({ animated: !reduced });
   }, [latest?.id, reduced]);
-  const show = (i: number, animated = !reduced) => {
-    const target = Math.max(0, Math.min(clues.length - 1, i));
+  // Keep the active number in view when there are more clues than fit.
+  useEffect(() => {
+    if (railWidth <= 0 || railContent <= railWidth) return;
+    const centre = current * pitch + CHIP / 2;
+    rail.current?.scrollTo({ x: Math.max(0, Math.min(railContent - railWidth, centre - railWidth / 2)), animated: !reduced });
+  }, [current, railWidth, railContent, pitch, reduced]);
+  const show = (i: number) => {
+    const target = Math.max(0, Math.min(count - 1, i));
     const next = clues[target];
     if (!next) return;
     setSelected(next.id);
-    pos.value = animated ? withTiming(target, { duration: 280 }) : target;
-    pager.current?.scrollTo({ x: target * step, animated });
-    follow(target);
+    pager.current?.scrollTo({ x: target * step, animated: !reduced });
   };
-  // Swiping on a clue card pages between clues. Driven by the gesture handler so it works the same
-  // on phones and in the browser preview, and the marker tracks the finger.
-  const swipe = usePanGesture({
-    runOnJS: true,
-    activeOffsetX: [-12, 12],
-    failOffsetY: [-14, 14],
-    onActivate: () => { drag.current.from = drag.current.current * drag.current.step; },
-    onUpdate: e => {
-      const { from, step: w, count } = drag.current;
-      const x = Math.max(0, Math.min((count - 1) * w, from - e.translationX));
-      pager.current?.scrollTo({ x, animated: false });
-      pos.value = w > 0 ? x / w : 0;
-    },
-    onDeactivate: e => {
-      const { from, step: w, current: start } = drag.current;
-      if (w <= 0) return;
-      const moved = (from - e.translationX) / w - start;
-      const fling = Math.abs(e.velocityX) > 350 ? (e.velocityX < 0 ? 1 : -1) : 0;
-      const delta = fling || (Math.abs(moved) > 0.3 ? Math.sign(moved) : 0);
-      show(start + delta);
-    },
-  });
-  const marker = useAnimatedStyle(() => {
-    const n = centers.length;
-    if (n === 0 || ticksWidth <= 0) return { opacity: 0 };
-    const p = Math.max(0, Math.min(n - 1, pos.value));
-    const lo = Math.floor(p);
-    const hi = Math.min(n - 1, lo + 1);
-    const a = centers[lo] ?? 0;
-    const b = centers[hi] ?? a;
-    // Rail and tick bar share the section's left edge; the tick bar is inset by 20.
-    const x = a + (b - a) * (p - lo) - railX.value - 20 - 1;
-    return { opacity: 1, transform: [{ translateX: Math.max(0, Math.min(ticksWidth - 2, x)) }] };
-  });
   const labelFor = (item: Clue, i: number) => {
     const stamp = new Date(item.timestamp);
     const time = Number.isFinite(stamp.getTime()) ? stamp.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
     return `${t('clueLabel', { n: i + 1 })}${time ? ` · ${time}` : ''}`;
   };
   const label = labelFor(clue, current);
+  // The gold marker rides under the numbers and glides with the card as you drag.
+  const marker = useAnimatedStyle(() => ({
+    transform: [{ translateX: railPad + Math.max(0, Math.min(count - 1, pos.value)) * pitch + (CHIP - 22) / 2 }],
+  }));
   return <View style={s.section} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
-    {/* Fixed-size cards in a swipeable row: media is cropped to fill and text is clamped, so the layout never jumps. */}
-    {width > 0 && <GestureDetector gesture={swipe}><ScrollView ref={pager} horizontal scrollEnabled={false} showsHorizontalScrollIndicator={false} style={s.pager}
-      contentContainerStyle={s.pagerContent}
-      onContentSizeChange={() => { if (!selected) pager.current?.scrollToEnd({ animated: false }); }}>
+    {/* One unified card per clue (media on top, text below), snapping to the centre. */}
+    {width > 0 && <ScrollView ref={pager} horizontal showsHorizontalScrollIndicator={false} style={s.pager}
+      contentContainerStyle={s.pagerContent} snapToInterval={step} snapToAlignment="start" decelerationRate="fast"
+      disableIntervalMomentum scrollEventThrottle={16}
+      onScroll={e => { pos.value = step > 0 ? e.nativeEvent.contentOffset.x / step : 0; }}
+      onContentSizeChange={() => { if (!selected) pager.current?.scrollToEnd({ animated: false }); }}
+      onMomentumScrollEnd={e => {
+        const i = Math.max(0, Math.min(count - 1, Math.round(e.nativeEvent.contentOffset.x / step)));
+        const next = clues[i];
+        if (next && next.id !== clue.id) { setSelected(next.id); void Haptics.selectionAsync().catch(() => {}); }
+      }}>
       {clues.map((item, i) => {
         const hasMedia = !!(item.imageUrl || item.videoUrl || item.audioUrl);
         // Only the cards next to the visible one load their media, so videos never pile up.
         const near = Math.abs(i - current) <= 1;
         return <Animated.View key={item.id} entering={reduced ? undefined : FadeIn.duration(650)}
-          accessibilityLiveRegion={i === clues.length - 1 ? 'polite' : 'none'} style={[s.clueCard, { width: cardWidth }]}>
-          {hasMedia && <View style={s.clueMediaBox}>
-            {near && <ClueMedia fill imageUrl={item.imageUrl} videoUrl={item.videoUrl} audioUrl={item.audioUrl} />}
-          </View>}
-          <NightPress style={s.clueTextBox} onPress={() => { show(i); setReading(true); }} accessibilityHint={t('readMore')}>
-            <View style={s.clueTextTop}>
-              <Text style={s.kicker} numberOfLines={1}>{labelFor(item, i)}</Text>
-              {!!item.text && <Text style={s.clueCardText} numberOfLines={hasMedia ? 4 : 5}>{item.text}</Text>}
+          accessibilityLiveRegion={i === count - 1 ? 'polite' : 'none'}>
+          <ClueFrame pos={pos} i={i} width={cardWidth} reduced={reduced}>
+            <View style={s.clueCard}>
+              {hasMedia && <View style={s.clueMediaBox}>
+                {near && <ClueMedia fill imageUrl={item.imageUrl} videoUrl={item.videoUrl} audioUrl={item.audioUrl} />}
+              </View>}
+              <NightPress style={s.clueTextBox} onPress={() => { show(i); setReading(true); }} accessibilityHint={t('readMore')}>
+                <View style={s.clueTextTop}>
+                  <Text style={s.kicker} numberOfLines={1}>{labelFor(item, i)}</Text>
+                  {!!item.text && <Text style={s.clueCardText} numberOfLines={hasMedia ? 3 : 7}>{item.text}</Text>}
+                </View>
+                <View style={s.readMoreRow}><Text style={s.readMore}>{t('readMore')}</Text><ChevronRight size={16} color={amber} /></View>
+              </NightPress>
             </View>
-            <View style={s.readMoreRow}><Text style={s.readMore}>{t('readMore')}</Text><ChevronRight size={16} color={amber} /></View>
-          </NightPress>
+          </ClueFrame>
         </Animated.View>;
       })}
-    </ScrollView></GestureDetector>}
+    </ScrollView>}
     <Animated.View key={`${clue.id}-hint`} entering={reduced ? undefined : FadeIn.duration(650)}>
       {!!clue.hint && (unlocked.has(clue.id) ? <View style={s.revealed}>
         <View style={s.inline}><Lightbulb color={amber} size={16} /><Text style={s.kicker}>{t('hint')}</Text></View>
@@ -359,31 +350,21 @@ function ClueDrop({ clues, tokens, unlocked, onHint }: {
         <ChevronRight color={secondary} size={17} />
       </NightPress>)}
     </Animated.View>
-    <ScrollView ref={rail} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}
-      onLayout={e => setRailWidth(e.nativeEvent.layout.width)} scrollEventThrottle={16}
-      onScroll={e => { railX.value = e.nativeEvent.contentOffset.x; }}
-      onContentSizeChange={() => { if (!selected) rail.current?.scrollToEnd({ animated: false }); }}>
-      {clues.map((item, i) => <Animated.View key={item.id} style={s.inline} entering={reduced ? undefined : FadeInDown.duration(360)}
-        onLayout={e => {
-          // Centre of this number's circle inside the rail (a connector line sits before every number but the first).
-          const c = e.nativeEvent.layout.x + (i !== 0 ? 13 : 0) + 22;
-          setCenters(prev => {
-            if (prev[i] === c && prev.length === clues.length) return prev;
-            const nextCenters = prev.slice(0, clues.length);
-            nextCenters[i] = c;
-            return nextCenters;
-          });
-        }}>
-        {i !== 0 && <View style={s.join} />}
-        <NightPress style={s.chipHit} accessibilityState={{ selected: clue.id === item.id }} onPress={() => show(i)}>
-          <View style={[s.chip, clue.id === item.id && s.activeChip]}><Text style={[s.chipText, clue.id === item.id && { color: ink }]}>{String(item.order ?? i + 1).padStart(2, '0')}</Text></View>
-        </NightPress>
-      </Animated.View>)}
+    {/* Clue numbers: tap to jump. The gold marker under them shows where you are. */}
+    <ScrollView ref={rail} horizontal showsHorizontalScrollIndicator={false} style={s.rail}
+      onLayout={e => setRailWidth(e.nativeEvent.layout.width)}
+      contentContainerStyle={{ width: Math.max(railWidth, railContent), height: CHIP + 6 }}>
+      <View style={[s.railRow, { left: railPad }]}>
+        {clues.map((item, i) => <View key={item.id} style={s.inline}>
+          {i !== 0 && <View style={s.join} />}
+          <NightPress style={s.chipHit} accessibilityLabel={labelFor(item, i)} accessibilityState={{ selected: clue.id === item.id }} onPress={() => show(i)}>
+            <View style={[s.chip, clue.id === item.id && s.activeChip]}><Text style={[s.chipText, clue.id === item.id && { color: ink, fontWeight: '600' }]}>{String(item.order ?? i + 1).padStart(2, '0')}</Text></View>
+          </NightPress>
+        </View>)}
+      </View>
+      <Animated.View pointerEvents="none" style={[s.marker, marker]} />
     </ScrollView>
-    <View style={s.ticks} accessible={false} onLayout={e => setTicksWidth(e.nativeEvent.layout.width)}>
-      {Array.from({ length: 41 }, (_, i) => <View key={i} style={[s.tick, i % 4 === 0 && { height: 9 }]} />)}
-      <Animated.View pointerEvents="none" style={[s.tickMarker, marker]} />
-    </View>
+    <View style={s.railLine} accessible={false} />
     {reading && <Sheet onClose={() => setReading(false)}>
       <Text style={s.kicker}>{label}</Text>
       <View style={s.sheetMedia}><ClueMedia imageUrl={clue.imageUrl} videoUrl={clue.videoUrl} audioUrl={clue.audioUrl} /></View>
@@ -1236,14 +1217,14 @@ const s = StyleSheet.create({
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -9 },
   clueMeta: { color: secondary, fontSize: 14, marginTop: 6, fontVariant: ['tabular-nums'] },
   clueText: { fontSize: 21, lineHeight: 29, color: white, fontWeight: '400', marginTop: 10, marginBottom: 6 },
-  clueCard: { height: 208, flexDirection: 'row', gap: 10 },
+  clueCard: { height: 276, borderRadius: 18, backgroundColor: '#141417', borderWidth: 1, borderColor: line, overflow: 'hidden' },
   pager: { marginHorizontal: -20 },
   edge: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 22 },
-  pagerContent: { paddingHorizontal: 20, gap: 12 },
-  clueMediaBox: { width: '46%', borderRadius: 16, overflow: 'hidden', backgroundColor: '#141417' },
-  clueTextBox: { flex: 1, borderRadius: 16, backgroundColor: '#141417', padding: 16, justifyContent: 'space-between', overflow: 'hidden' },
-  clueTextTop: { flexShrink: 1, gap: 8 },
-  clueCardText: { color: white, fontSize: 17, lineHeight: 23, fontWeight: '600', flexShrink: 1 },
+  pagerContent: { paddingHorizontal: CARD_SIDE, gap: CARD_GAP },
+  clueMediaBox: { height: 120, backgroundColor: '#1B1B1F' },
+  clueTextBox: { flex: 1, padding: 16, justifyContent: 'space-between' },
+  clueTextTop: { flexShrink: 1, gap: 6 },
+  clueCardText: { color: white, fontSize: 16, lineHeight: 22, fontWeight: '600', flexShrink: 1 },
   readMoreRow: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 8 },
   readMore: { color: amber, fontSize: 15, fontWeight: '600' },
   sheetMedia: { marginTop: 16 },
@@ -1257,15 +1238,15 @@ const s = StyleSheet.create({
   viewZone: { minHeight: 44, minWidth: 44, paddingHorizontal: 10, justifyContent: 'center' },
   revealed: { paddingVertical: 14, borderColor: line, borderTopWidth: StyleSheet.hairlineWidth },
   hint: { flexDirection: 'row', gap: 11, minHeight: 48, borderWidth: 1.1 },
-  chips: { flexGrow: 1, justifyContent: 'space-evenly', alignItems: 'center', paddingTop: 21 },
+  rail: { marginTop: 18, flexGrow: 0 },
+  railRow: { position: 'absolute', top: 0, flexDirection: 'row', alignItems: 'center', height: CHIP },
+  marker: { position: 'absolute', left: 0, bottom: 0, width: 22, height: 2, borderRadius: 1, backgroundColor: amber },
+  railLine: { height: StyleSheet.hairlineWidth, backgroundColor: line, marginBottom: 18 },
   chipHit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   chip: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: '#515156', justifyContent: 'center', alignItems: 'center', backgroundColor: '#141417' },
   chipText: { color: secondary, fontSize: 12, fontVariant: ['tabular-nums'] },
   join: { height: 1, width: 13, backgroundColor: line },
   activeChip: { backgroundColor: amber, borderColor: amber },
-  ticks: { flexDirection: 'row', height: 15, marginHorizontal: 20, marginVertical: 16, alignItems: 'center', justifyContent: 'space-between' },
-  tick: { width: 1, height: 4, backgroundColor: line },
-  tickMarker: { position: 'absolute', left: 0, width: 2, height: 15, borderRadius: 1, backgroundColor: amber },
   map: { gap: 14, paddingTop: 21, paddingBottom: 12 },
   zoneRule: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.dark.border, marginBottom: 21 },
   winner: { marginBottom: 18, marginHorizontal: 20, borderLeftWidth: 2, borderLeftColor: amber, paddingLeft: 14 },
