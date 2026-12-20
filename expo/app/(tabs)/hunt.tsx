@@ -276,6 +276,9 @@ function ClueDrop({ clues, tokens, unlocked, onHint }: {
   const current = index >= 0 ? index : count - 1;
   const clue = clues[current];
   const pos = useSharedValue(count - 1);
+  const selectedIndexRef = useRef(count - 1);
+  const jumpTargetRef = useRef<number | null>(null);
+  useEffect(() => { selectedIndexRef.current = current; }, [current]);
   const pitch = CHIP + CHIP_JOIN;
   const railContent = count * CHIP + (count - 1) * CHIP_JOIN;
   const railPad = Math.max(0, (railWidth - railContent) / 2);
@@ -293,6 +296,8 @@ function ClueDrop({ clues, tokens, unlocked, onHint }: {
     const target = Math.max(0, Math.min(count - 1, i));
     const next = clues[target];
     if (!next) return;
+    selectedIndexRef.current = target;
+    jumpTargetRef.current = target;
     setSelected(next.id);
     pager.current?.scrollTo({ x: target * step, animated: !reduced });
   };
@@ -313,12 +318,30 @@ function ClueDrop({ clues, tokens, unlocked, onHint }: {
       onLayout={e => setWidth(e.nativeEvent.layout.width)}
       contentContainerStyle={s.pagerContent} snapToInterval={step} snapToAlignment="start" decelerationRate="fast"
       disableIntervalMomentum scrollEventThrottle={16}
-      onScroll={e => { pos.value = step > 0 ? e.nativeEvent.contentOffset.x / step : 0; }}
+      onScrollBeginDrag={() => { jumpTargetRef.current = null; }}
+      onScroll={e => {
+        if (step <= 0) return;
+        const raw = e.nativeEvent.contentOffset.x / step;
+        pos.value = raw;
+        // Update the picker as soon as the nearest card changes (mid-swipe), not when momentum ends.
+        const nearest = Math.max(0, Math.min(count - 1, Math.round(raw)));
+        if (jumpTargetRef.current !== null) {
+          if (nearest === jumpTargetRef.current) jumpTargetRef.current = null;
+          return;
+        }
+        if (nearest !== selectedIndexRef.current) {
+          selectedIndexRef.current = nearest;
+          const next = clues[nearest];
+          if (next) { setSelected(next.id); void Haptics.selectionAsync().catch(() => {}); }
+        }
+      }}
       onContentSizeChange={() => { if (!selected) pager.current?.scrollToEnd({ animated: false }); }}
       onMomentumScrollEnd={e => {
+        jumpTargetRef.current = null;
         const i = Math.max(0, Math.min(count - 1, Math.round(e.nativeEvent.contentOffset.x / step)));
+        selectedIndexRef.current = i;
         const next = clues[i];
-        if (next && next.id !== clue.id) { setSelected(next.id); void Haptics.selectionAsync().catch(() => {}); }
+        if (next && next.id !== clue.id) setSelected(next.id);
       }}>
       {width > 0 && clues.map((item, i) => {
         const hasMedia = !!(item.imageUrl || item.videoUrl || item.audioUrl);
@@ -368,7 +391,6 @@ function ClueDrop({ clues, tokens, unlocked, onHint }: {
       </View>
       <Animated.View pointerEvents="none" style={[s.marker, marker]}><SpeedLine width={36} /></Animated.View>
     </ScrollView>
-    <View style={s.railLine} accessible={false} />
     {reading && <Sheet onClose={() => setReading(false)}>
       <Text style={s.kicker}>{label}</Text>
       <View style={s.sheetMedia}><ClueMedia imageUrl={clue.imageUrl} videoUrl={clue.videoUrl} audioUrl={clue.audioUrl} /></View>
@@ -1243,11 +1265,10 @@ const s = StyleSheet.create({
   hintWrap: { alignSelf: 'center', width: '100%' },
   revealed: { marginTop: 14, borderRadius: 18, backgroundColor: '#141417', borderWidth: 1, borderColor: line, padding: 16 },
   hint: { flexDirection: 'row', gap: 11, minHeight: 48, borderRadius: 18, backgroundColor: '#141417', borderWidth: 1.1 },
-  rail: { marginTop: 18, flexGrow: 0 },
+  rail: { marginTop: 18, marginBottom: 18, flexGrow: 0 },
   railRow: { position: 'absolute', top: 0, flexDirection: 'row', alignItems: 'center', height: CHIP },
   marker: { position: 'absolute', left: 0, bottom: 0, width: 36 },
   railItem: { flexDirection: 'row', alignItems: 'center' },
-  railLine: { height: StyleSheet.hairlineWidth, backgroundColor: line, marginBottom: 18 },
   chipHit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   chip: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: '#515156', justifyContent: 'center', alignItems: 'center', backgroundColor: '#141417' },
   chipText: { color: secondary, fontSize: 12, fontVariant: ['tabular-nums'] },

@@ -12,6 +12,7 @@ interface EventZoneMapProps {
   centerLongitude: number;
   radiusMeters: number;
   zoneName?: string;
+  hideDivider?: boolean;
   /** Live bounty position — when provided, renders a stationary signal at the reported position */
   bountyLatitude?: number | null;
   bountyLongitude?: number | null;
@@ -36,6 +37,7 @@ export default function EventZoneMap({
   centerLongitude,
   radiusMeters,
   zoneName,
+  hideDivider,
   bountyLatitude,
   bountyLongitude,
   bountyActive,
@@ -108,7 +110,7 @@ export default function EventZoneMap({
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, hideDivider && { borderBottomWidth: 0 }]}>
       <View style={styles.mapWrapper}>
         <MapView
           ref={mapRef}
