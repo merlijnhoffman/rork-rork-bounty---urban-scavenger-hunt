@@ -34,11 +34,29 @@ alter table public.event_winners add column if not exists verification_code text
 alter table public.event_winners add column if not exists declared_at timestamptz default now();
 alter table public.event_winners add column if not exists declare_distance_m integer;
 
--- One winner per event.
+-- One winner per event. Skipped if the rule (or its index) already exists:
+-- adding a unique constraint creates an index with the same name, and
+-- Postgres reports that as "relation already exists" (42P07), which is
+-- not caught by the usual duplicate_object handler.
 do $$ begin
-  alter table public.event_winners
-    add constraint event_winners_event_id_unique unique (event_id);
-exception when duplicate_object then null; end $$;
+  if not exists (
+        select 1 from pg_constraint
+        where conname = 'event_winners_event_id_unique'
+          and conrelid = 'public.event_winners'::regclass
+      )
+     and not exists (
+        select 1 from pg_class
+        where relname = 'event_winners_event_id_unique'
+          and relkind = 'i'
+          and relnamespace = 'public'::regnamespace
+      ) then
+    alter table public.event_winners
+      add constraint event_winners_event_id_unique unique (event_id);
+  end if;
+exception
+  when duplicate_object then null;
+  when duplicate_table then null;
+end $$;
 
 create index if not exists idx_event_winners_event
   on public.event_winners (event_id);
