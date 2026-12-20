@@ -449,6 +449,7 @@ export default function HuntScreen() {
   const hintTokensRef = useRef(3);
   const [unlockedHints, setUnlockedHints] = useState<Set<string>>(new Set());
   const [showHintConfirm, setShowHintConfirm] = useState<string | null>(null);
+  const [showMeterConfirm, setShowMeterConfirm] = useState(false);
   const [hintsHydrated, setHintsHydrated] = useState(false);
   const [distanceHydrated, setDistanceHydrated] = useState(false);
   const [showConnectModal, setShowConnectModal] = useState(false);
@@ -1026,7 +1027,7 @@ export default function HuntScreen() {
               <View style={s.chevron}>{huntMenuOpen ? <ChevronUp size={16} color={white} /> : <ChevronDown size={16} color={white} />}</View>
             </NightPress>
             {huntMenuOpen && <Animated.View style={s.toolsList} entering={reduced ? undefined : FadeIn.duration(220)}>
-              <NightPress style={s.row} onPress={handleDistanceMeter} disabled={distanceMeterUsed || isCalculatingDistance}>
+              <NightPress style={s.row} onPress={() => setShowMeterConfirm(true)} disabled={distanceMeterUsed || isCalculatingDistance}>
                 <Navigation size={18} color={distanceMeterUsed ? muted : amber} />
                 <Text style={s.rowText}>{isCalculatingDistance ? t('calculating') : distanceMeterUsed ? t('distanceMeterUsed') : t('useDistanceMeter')}</Text>
                 {!distanceMeterUsed && <Text style={s.detail}>1×</Text>}
@@ -1080,6 +1081,12 @@ export default function HuntScreen() {
       </Animated.View>}
       {recap}
       <ConnectModal visible={showConnectModal} onClose={() => setShowConnectModal(false)} eventId={currentEvent?.id ?? ''} onConnectionMade={handleConnectionMade} />
+      {showMeterConfirm && <Sheet onClose={() => setShowMeterConfirm(false)}>
+        <Text style={s.kicker}>{t('useDistanceMeter')} · 1×</Text>
+        <Text style={s.sheetTitle}>{t('meterConfirmTitle')}</Text><Text style={s.body}>{t('meterConfirmDesc')}</Text>
+        <Action title={t('useDistanceMeter')} onPress={() => { setShowMeterConfirm(false); void handleDistanceMeter(); }} />
+        <NightPress style={s.toggle} onPress={() => setShowMeterConfirm(false)}><Text style={s.detail}>{t('goBack')}</Text></NightPress>
+      </Sheet>}
       {showHintConfirm !== null && <Sheet onClose={() => setShowHintConfirm(null)}>
         <Text style={s.kicker}>{t('tokensLeft', { n: hintTokens })}</Text>
         <Text style={s.sheetTitle}>{t('hintModalTitle')}</Text><Text style={s.body}>{t('hintModalDesc')}</Text>
