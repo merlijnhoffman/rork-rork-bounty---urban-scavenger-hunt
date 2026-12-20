@@ -15,14 +15,25 @@ type DeclareRequest = {
   eventId: string;
   // Payload read from the player's verification QR code
   playerUserId: string;
-  verificationCode: string;
+  windowIndex: number;
+  token: string;
 };
 
 type VerificationPayload = {
   userId: string;
-  verificationCode: string;
   eventId: string;
+  w: number;
+  tk: string;
 };
+
+const WINDOW_MS = 30000;
+
+async function expectedToken(code: string, userId: string, eventId: string, w: number): Promise<string> {
+  const bytes = new TextEncoder().encode(`${code.toUpperCase()}|${userId}|${eventId}|${w}`);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  const hex = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  return hex.slice(0, 16);
+}
 
 /**
  * Called by the bounty person (while broadcasting) after they scan a
@@ -49,10 +60,11 @@ serve(async (req: Request) => {
       accessCode,
       eventId,
       playerUserId,
-      verificationCode,
+      windowIndex,
+      token,
     } = body;
 
-    if (!accessCode || !eventId || !playerUserId || !verificationCode) {
+    if (!accessCode || !eventId || !playerUserId || typeof windowIndex !== 'number' || !token) {
       return new Response(
         JSON.stringify({ success: false, error: 'Missing required fields' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
@@ -146,15 +158,19 @@ serve(async (req: Request) => {
       );
     }
 
-    if (
-      !playerTicket.verification_code ||
-      playerTicket.verification_code.toUpperCase() !== verificationCode.toUpperCase()
-    ) {
+    // The QR carries a short-lived token, never the code itself. Accept the
+    // current window and the two before/after to allow for clock drift.
+    const nowWindow = Math.floor(Date.now() / WINDOW_MS);
+    const fresh = Math.abs(nowWindow - windowIndex) <= 2;
+    const valid = !!playerTicket.verification_code && fresh &&
+      (await expectedToken(playerTicket.verification_code, playerUserId, eventId, windowIndex)) === token;
+    if (!valid) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Verification code does not match this player\'s ticket' }),
+        JSON.stringify({ success: false, error: 'This QR code has expired. Ask the hunter to show it again.' }),
         { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
     }
+    const verificationCode: string = playerTicket.verification_code;
 
     // 4. Make sure no winner has already been declared (race guard)
     const { data: existingWinner } = await supabase

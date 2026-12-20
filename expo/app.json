@@ -11,8 +11,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "app.rork.rork-bounty-urban-scavenger-hunt",
       "infoPlist": {
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "Bounty uses your location to guide you to hunt zones, measure distance to the target, and show your position on the map.",
-        "NSLocationAlwaysUsageDescription": "Bounty uses your location to guide you to hunt zones, measure distance to the target, and show your position on the map.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Bounty uses your location to guide you to hunt zones, measure distance to the target, and show your position on the map. If you are the Bounty, your location is also shared with hunters while you broadcast, even when the app is in the background.",
+        "NSLocationAlwaysUsageDescription": "Bounty uses your location to guide you to hunt zones, measure distance to the target, and show your position on the map. If you are the Bounty, your location is also shared with hunters while you broadcast, even when the app is in the background.",
         "NSLocationWhenInUseUsageDescription": "Bounty uses your location to guide you to hunt zones, measure distance to the target, and show your position on the map.",
         "NSCameraUsageDescription": "Bounty uses the camera to scan QR codes when connecting with other hunters during a live event, and to take your profile photo if you choose to.",
         "NSPhotoLibraryUsageDescription": "Bounty lets you choose a photo from your library to use as your profile photo.",
@@ -88,7 +88,7 @@
           "isAndroidForegroundServiceEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,
           "isIosBackgroundLocationEnabled": true,
-          "locationAlwaysAndWhenInUsePermission": "Bounty uses your location to guide you to hunt zones, measure distance to the target, and show your position on the map."
+          "locationAlwaysAndWhenInUsePermission": "Bounty uses your location to guide you to hunt zones, measure distance to the target, and show your position on the map. If you are the Bounty, your location is also shared with hunters while you broadcast, even when the app is in the background."
         }
       ],
       [
@@ -116,7 +116,7 @@
       "expo-splash-screen",
       "expo-status-bar",
       "expo-web-browser",
-      "expo-audio",
+      ["expo-audio", { "enableBackgroundPlayback": false }],
       "expo-video",
       "expo-asset"
     ],

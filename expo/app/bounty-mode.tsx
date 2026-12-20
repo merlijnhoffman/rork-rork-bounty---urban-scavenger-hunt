@@ -65,8 +65,9 @@ type WinnerScanState = 'idle' | 'scanning' | 'verifying' | 'success' | 'error';
 
 type VerificationPayload = {
   userId: string;
-  verificationCode: string;
   eventId: string;
+  w: number;
+  tk: string;
 };
 
 type WinnerInfo = {
@@ -624,7 +625,8 @@ export default function BountyModeScreen() {
       if (
         parsed &&
         typeof parsed.userId === 'string' &&
-        typeof parsed.verificationCode === 'string' &&
+        typeof parsed.tk === 'string' &&
+        typeof parsed.w === 'number' &&
         typeof parsed.eventId === 'string'
       ) {
         return parsed as VerificationPayload;
@@ -688,7 +690,8 @@ export default function BountyModeScreen() {
             accessCode: code,
             eventId: currentEvent.id,
             playerUserId: payload.userId,
-            verificationCode: payload.verificationCode,
+            windowIndex: payload.w,
+            token: payload.tk,
           }),
         });
 

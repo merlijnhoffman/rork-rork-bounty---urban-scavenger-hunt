@@ -1174,8 +1174,8 @@ export default function HuntScreen() {
       <Action title={isPurchasing ? t('processing') : isOfferingLoading ? t('loading') : t('purchaseFor', { price })} onPress={handleConfirmPurchase} disabled={isPurchasing || isOfferingLoading} />
       <NightPress style={s.toggle} onPress={handleRestore} disabled={isRestoring}><Text style={s.detail}>{isRestoring ? t('restoring') : t('restorePrevious')}</Text></NightPress>
       <View style={s.links}>
-        <NightPress style={s.legalLink} onPress={() => Linking.openURL('https://bounty.app/terms')}><Text style={s.link}>{t('termsOfService')}</Text></NightPress>
-        <NightPress style={s.legalLink} onPress={() => Linking.openURL('https://bounty.app/privacy')}><Text style={s.link}>{t('privacyPolicy')}</Text></NightPress>
+        <NightPress style={s.legalLink} onPress={() => Linking.openURL('https://bounty-website-omega.vercel.app/terms')}><Text style={s.link}>{t('termsOfService')}</Text></NightPress>
+        <NightPress style={s.legalLink} onPress={() => Linking.openURL('https://bounty-website-omega.vercel.app/privacy')}><Text style={s.link}>{t('privacyPolicy')}</Text></NightPress>
       </View>
       <Text style={s.body}>{t('chargedTo', { account: Platform.OS === 'ios' ? t('appleId') : t('googleAccount') })}</Text>
     </Sheet>}

@@ -16,6 +16,7 @@ import { BountyLogo } from '@/components/Brand';
 import { NightPress } from '@/components/NightPress';
 import { ProfileWins, PulseDot, useHuntCache } from '@/components/HuntHistory';
 import { useProfile } from '@/lib/profile';
+import { currentWinnerWindow, winnerToken, WINNER_WINDOW_MS } from '@/lib/winnerToken';
 
 const HOLD_DURATION = 10000;
 
@@ -53,10 +54,23 @@ export default function ProfileScreen() {
   const connections = useHuntCache<number>(['player-connections', user?.id, currentEvent?.id]);
   const hasTicket = ticketQuery.data?.hasTicket || false;
   const verificationCode = ticketQuery.data?.ticket?.verification_code || null;
-  const verificationQrPayload = useMemo(() => {
-    if (!user || !currentEvent || !verificationCode) return '';
-    return JSON.stringify({ userId: user.id, verificationCode, eventId: currentEvent.id });
-  }, [user, currentEvent, verificationCode]);
+  const [verificationQrPayload, setVerificationQrPayload] = useState<string>('');
+  const userId = user?.id;
+  const eventId = currentEvent?.id;
+  useEffect(() => {
+    if (!userId || !eventId || !verificationCode) { setVerificationQrPayload(''); return; }
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = async () => {
+      const w = currentWinnerWindow();
+      const tk = await winnerToken(verificationCode, userId, eventId, w);
+      if (cancelled) return;
+      setVerificationQrPayload(JSON.stringify({ userId, eventId, w, tk }));
+      timer = setTimeout(() => { void refresh(); }, (w + 1) * WINNER_WINDOW_MS - Date.now() + 50);
+    };
+    void refresh();
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
+  }, [userId, eventId, verificationCode]);
 
   // The timer, not the progress animation, controls hidden Bounty Mode access.
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -145,7 +159,6 @@ export default function ProfileScreen() {
                     <QRCode value={verificationQrPayload} size={180} color={C.dark.background} backgroundColor="#FFFFFF" />
                   </View>
                   <View style={s.hint}><ScanLine color={C.accent.primary} size={16} /><Text style={s.help}>{t('showBountyToWin')}</Text></View>
-                  <Text style={s.code}>{verificationCode}</Text>
                   <Text style={s.help}>{t('verificationNote')}</Text>
                   <View style={s.hint}><Shield color={C.dark.textMuted} size={15} /><Text style={s.help}>{t('keepCodeSecure')}</Text></View>
                 </Animated.View>
