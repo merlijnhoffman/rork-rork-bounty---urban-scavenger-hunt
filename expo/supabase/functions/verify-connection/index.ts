@@ -10,36 +10,12 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 };
 
-/**
- * Haversine distance in meters between two lat/lon points.
- */
-function haversineMeters(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number,
-): number {
-  const R = 6371e3;
-  const p1 = (lat1 * Math.PI) / 180;
-  const p2 = (lat2 * Math.PI) / 180;
-  const dp = ((lat2 - lat1) * Math.PI) / 180;
-  const dl = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dp / 2) * Math.sin(dp / 2) +
-    Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
-}
-
-const MAX_DISTANCE_METERS = 100;
 const CODE_TTL_MINUTES = 5;
 
 type VerifyRequest = {
   code: string;
   scannerUserId: string;
   eventId: string;
-  scannerLatitude: number;
-  scannerLongitude: number;
 };
 
 serve(async (req: Request) => {
@@ -48,10 +24,10 @@ serve(async (req: Request) => {
   }
 
   try {
-    const { code, scannerUserId, eventId, scannerLatitude, scannerLongitude } =
+    const { code, scannerUserId, eventId } =
       (await req.json()) as VerifyRequest;
 
-    if (!code || !scannerUserId || !eventId || scannerLatitude == null || scannerLongitude == null) {
+    if (!code || !scannerUserId || !eventId) {
       return new Response(
         JSON.stringify({ success: false, error: 'code, scannerUserId, and eventId are required' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
@@ -164,68 +140,14 @@ serve(async (req: Request) => {
       );
     }
 
-    // 5. Proximity check — prefer the generator's LATEST live position from
-    // hunter_locations (they broadcast every ~5s while hunting) over the
-    // position frozen when the code was generated. Stale generation-time
-    // coords caused false "you are too far apart" failures when the generator
-    // had walked around since generating their QR.
-    let generatorLat = codeRow.latitude;
-    let generatorLng = codeRow.longitude;
-    try {
-      const { data: latestLoc } = await supabase
-        .from('hunter_locations')
-        .select('latitude, longitude, updated_at')
-        .eq('user_id', codeRow.user_id)
-        .eq('event_id', codeRow.event_id)
-        .order('updated_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (latestLoc && latestLoc.latitude != null && latestLoc.longitude != null) {
-        generatorLat = Number(latestLoc.latitude);
-        generatorLng = Number(latestLoc.longitude);
-        console.log(
-          '[verify-connection] Using live generator position updated at',
-          latestLoc.updated_at,
-        );
-      }
-    } catch (locErr) {
-      console.warn(
-        '[verify-connection] Could not fetch live generator position, falling back to code coords:',
-        locErr instanceof Error ? locErr.message : locErr,
-      );
-    }
-
-    const distance = haversineMeters(
-      scannerLatitude,
-      scannerLongitude,
-      generatorLat,
-      generatorLng,
-    );
-
-    console.log(
-      '[verify-connection] Proximity result:',
-      Math.round(distance) + 'm',
-      '(max ' + MAX_DISTANCE_METERS + 'm)',
-    );
-
-    if (distance > MAX_DISTANCE_METERS) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: `You are ${Math.round(distance)}m apart. Get within ${MAX_DISTANCE_METERS}m to connect.`,
-        }),
-        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
-      );
-    }
-
-    // 6. Create the connection record
+    // 5. Create the connection record
     const connectionKey = `${codeRow.user_id.slice(0, 8)}-${scannerUserId.slice(0, 8)}-${Date.now()}`;
     const { error: insertError } = await supabase.from('player_connections').insert({
       connection_key: connectionKey,
       generator_user_id: codeRow.user_id,
       scanner_user_id: scannerUserId,
       event_id: codeRow.event_id,
-      distance: Math.round(distance),
+      distance: 0,
     });
 
     if (insertError) {
@@ -248,7 +170,7 @@ serve(async (req: Request) => {
       );
     }
 
-    // 7. Invalidate the code so it can't be reused
+    // 6. Invalidate the code so it can't be reused
     await supabase
       .from('connection_codes')
       .delete()
@@ -257,7 +179,6 @@ serve(async (req: Request) => {
     return new Response(
       JSON.stringify({
         success: true,
-        distance: Math.round(distance),
         eventId: codeRow.event_id,
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } },

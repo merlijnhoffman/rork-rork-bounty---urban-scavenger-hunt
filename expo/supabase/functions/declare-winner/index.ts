@@ -10,39 +10,12 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 };
 
-/**
- * Haversine distance in meters between two lat/lon points.
- */
-function haversineMeters(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number,
-): number {
-  const R = 6371e3;
-  const p1 = (lat1 * Math.PI) / 180;
-  const p2 = (lat2 * Math.PI) / 180;
-  const dp = ((lat2 - lat1) * Math.PI) / 180;
-  const dl = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dp / 2) * Math.sin(dp / 2) +
-    Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
-}
-
-// The bounty must be within this distance of the winning player to declare them.
-const MAX_DECLARE_DISTANCE_METERS = 50;
-
 type DeclareRequest = {
   accessCode: string;
   eventId: string;
   // Payload read from the player's verification QR code
   playerUserId: string;
   verificationCode: string;
-  // Bounty's current GPS position (anti-cheat proximity check)
-  bountyLatitude: number;
-  bountyLongitude: number;
 };
 
 type VerificationPayload = {
@@ -58,11 +31,7 @@ type VerificationPayload = {
  *   2. The bounty is actively broadcasting (bounty_locations.is_active).
  *   3. The scanned player has an active ticket for the event.
  *   4. The verification code in the QR matches the ticket row.
- *   5. The bounty and player are physically close (proximity anti-cheat
- *      via the bounty's current GPS vs. the player's last known connection
- *      code location, if available; otherwise the bounty must simply be
- *      within the event zone — enforced by the active broadcast).
- *   6. No winner has already been declared for this event.
+ *   5. No winner has already been declared for this event.
  *
  * On success: inserts a row into `event_winners`, marks the event as
  * `completed`, and deactivates the bounty broadcast. Realtime subscriptions
@@ -81,12 +50,9 @@ serve(async (req: Request) => {
       eventId,
       playerUserId,
       verificationCode,
-      bountyLatitude,
-      bountyLongitude,
     } = body;
 
-    if (!accessCode || !eventId || !playerUserId || !verificationCode ||
-        bountyLatitude == null || bountyLongitude == null) {
+    if (!accessCode || !eventId || !playerUserId || !verificationCode) {
       return new Response(
         JSON.stringify({ success: false, error: 'Missing required fields' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
@@ -190,27 +156,7 @@ serve(async (req: Request) => {
       );
     }
 
-    // 4. Proximity anti-cheat: the bounty's QR-reported GPS must match the
-    //    broadcast bounty location (tolerance 200m) to prevent spoofing.
-    if (bountyRow.latitude != null && bountyRow.longitude != null) {
-      const gpsDrift = haversineMeters(
-        bountyLatitude,
-        bountyLongitude,
-        bountyRow.latitude,
-        bountyRow.longitude,
-      );
-      if (gpsDrift > 200) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: 'Your GPS position changed too much. Try again.',
-          }),
-          { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
-        );
-      }
-    }
-
-    // 5. Make sure no winner has already been declared (race guard)
+    // 4. Make sure no winner has already been declared (race guard)
     const { data: existingWinner } = await supabase
       .from('event_winners')
       .select('id, winner_user_id')
@@ -229,7 +175,7 @@ serve(async (req: Request) => {
       );
     }
 
-    // 6. Fetch the winner's profile for the display name / email
+    // 5. Fetch the winner's profile for the display name / email
     const { data: winnerProfile } = await supabase
       .from('profiles')
       .select('email')
@@ -238,7 +184,7 @@ serve(async (req: Request) => {
 
     const winnerEmail = winnerProfile?.email ?? null;
 
-    // 7. Insert the winner row
+    // 6. Insert the winner row
     const now = new Date().toISOString();
     const { error: insertError } = await supabase.from('event_winners').insert({
       event_id: eventId,
@@ -246,16 +192,6 @@ serve(async (req: Request) => {
       winner_email: winnerEmail,
       verification_code: verificationCode.toUpperCase(),
       declared_at: now,
-      declare_distance_m: Math.round(
-        bountyRow.latitude != null && bountyRow.longitude != null
-          ? haversineMeters(
-              bountyLatitude,
-              bountyLongitude,
-              bountyRow.latitude,
-              bountyRow.longitude,
-            )
-          : 0,
-      ),
     });
 
     if (insertError) {
@@ -266,7 +202,7 @@ serve(async (req: Request) => {
       );
     }
 
-    // 8. Mark the event as completed
+    // 7. Mark the event as completed
     const { error: updateEventError } = await supabase
       .from('events')
       .update({ status: 'completed' })
@@ -277,7 +213,7 @@ serve(async (req: Request) => {
       // Non-fatal — the winner row is the source of truth.
     }
 
-    // 9. Deactivate the bounty broadcast
+    // 8. Deactivate the bounty broadcast
     await supabase
       .from('bounty_locations')
       .update({ is_active: false, updated_at: now })

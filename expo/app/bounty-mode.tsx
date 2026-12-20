@@ -667,18 +667,10 @@ export default function BountyModeScreen() {
       setWinnerScanError('');
 
       const code = accessCodeRef.current;
-      const loc = currentLocation;
 
       if (!code) {
         setWinnerScanState('error');
         setWinnerScanError(t('errAccessCodeMissing'));
-        setHasScanned(false);
-        return;
-      }
-
-      if (!loc) {
-        setWinnerScanState('error');
-        setWinnerScanError(t('errGpsUnavailable'));
         setHasScanned(false);
         return;
       }
@@ -697,8 +689,6 @@ export default function BountyModeScreen() {
             eventId: currentEvent.id,
             playerUserId: payload.userId,
             verificationCode: payload.verificationCode,
-            bountyLatitude: loc.latitude,
-            bountyLongitude: loc.longitude,
           }),
         });
 
@@ -737,7 +727,7 @@ export default function BountyModeScreen() {
         setTimeout(() => setWinnerScanState('scanning'), 2000);
       }
     },
-    [hasScanned, winnerScanState, currentEvent, currentLocation, stopBroadcast],
+    [hasScanned, winnerScanState, currentEvent, stopBroadcast],
   );
 
   const openWinnerScanner = useCallback(async () => {

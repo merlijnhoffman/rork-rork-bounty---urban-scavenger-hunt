@@ -152,17 +152,23 @@ export default function ConnectModal({
     setErrorMessage('');
 
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        setConnectState('error');
-        setErrorMessage(t('errLocationNeeded'));
-        setIsGenerating(false);
-        return;
+      // Location is no longer checked for connections. Best effort only:
+      // the code row still stores coordinates, so fall back to 0,0
+      // when permission is denied or no fix is available.
+      let latitude = 0;
+      let longitude = 0;
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status === 'granted') {
+          const location = await Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.High,
+          });
+          latitude = location.coords.latitude;
+          longitude = location.coords.longitude;
+        }
+      } catch {
+        // Keep the 0,0 fallback — generating a code must not depend on GPS.
       }
-
-      const location = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.High,
-      });
 
       // Generate a short, human-readable code
       const code = Array.from({ length: 6 }, () =>
@@ -182,8 +188,8 @@ export default function ConnectModal({
         code,
         user_id: user.id,
         event_id: eventId,
-        latitude: location.coords.latitude,
-        longitude: location.coords.longitude,
+        latitude,
+        longitude,
         expires_at: expiresAt,
       });
 
@@ -234,18 +240,6 @@ export default function ConnectModal({
       }
 
       try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status !== 'granted') {
-          setConnectState('error');
-          setErrorMessage(t('errLocationNeeded'));
-          setIsVerifying(false);
-          return;
-        }
-
-        const location = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.High,
-        });
-
         const functionEndpoint = `${BOUNTY_SUPABASE_URL}/functions/v1/verify-connection`;
 
         const response = await fetch(functionEndpoint, {
@@ -259,8 +253,6 @@ export default function ConnectModal({
             code,
             scannerUserId: user.id,
             eventId,
-            scannerLatitude: location.coords.latitude,
-            scannerLongitude: location.coords.longitude,
           }),
         });
 
@@ -274,12 +266,12 @@ export default function ConnectModal({
         } else {
           const isDuplicate = data.code === 'ALREADY_CONNECTED';
           setConnectState('error');
-          // Surface the exact server reason (distance, expired code, tickets…)
+          // Surface the exact server reason (expired code, tickets…)
           console.log('[Connect] Verification failed:', data.code ?? '-', data.error ?? '-');
           setErrorMessage(data.error || t('errGeneric'));
           setDuplicateConnection(isDuplicate);
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-          // Only allow re-scan for retryable errors (distance, expired code, etc.)
+          // Only allow re-scan for retryable errors (expired code, etc.)
           // Duplicate connections are permanent for this event — no point re-scanning
           if (!isDuplicate) {
             setTimeout(() => setHasScanned(false), 2000);
