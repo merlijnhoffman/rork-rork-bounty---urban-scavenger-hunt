@@ -137,7 +137,7 @@ export default function HunterRadar({ nearbyCount, nearbyHunters, heading, isRef
 
 const styles = StyleSheet.create({
   container: { paddingVertical: 18, marginBottom: 18, borderColor: Colors.dark.border, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, alignItems: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 18 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 18, alignSelf: 'stretch', paddingHorizontal: 20 },
   headerText: { flex: 1, fontSize: 11, fontWeight: '500', color: Colors.dark.textSecondary, textTransform: 'uppercase', letterSpacing: 2 },
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: Colors.accent.teal },
   scope: { width: radarSize, height: radarSize, borderRadius: center, backgroundColor: Colors.dark.background },
