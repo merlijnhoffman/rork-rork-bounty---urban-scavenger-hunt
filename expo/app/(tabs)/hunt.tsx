@@ -366,7 +366,7 @@ function ClueDrop({ clues, tokens, unlocked, onHint }: {
         </Animated.View>;
       })}
     </ScrollView>
-    <Animated.View key={`${clue.id}-hint`} entering={reduced ? undefined : FadeIn.duration(650)}
+    <View
       style={clue.hint ? [s.hintWrap, { width: cardWidth }] : undefined}>
       {!!clue.hint && (unlocked.has(clue.id) ? <View style={s.revealed}>
         <View style={s.inline}><Lightbulb color={amber} size={16} /><Text style={s.kicker}>{t('hint')}</Text></View>
@@ -376,7 +376,7 @@ function ClueDrop({ clues, tokens, unlocked, onHint }: {
         <Text style={s.rowText}>{sentence(t('hint'))} · {t('tokensLeft', { n: tokens })}</Text>
         <ChevronRight color={secondary} size={17} />
       </NightPress>)}
-    </Animated.View>
+    </View>
     {/* Clue numbers: tap to jump. The gold marker under them shows where you are. */}
     <ScrollView ref={rail} horizontal showsHorizontalScrollIndicator={false} style={s.rail}
       onLayout={e => setRailWidth(e.nativeEvent.layout.width)}
