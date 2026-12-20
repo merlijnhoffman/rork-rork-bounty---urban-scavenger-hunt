@@ -239,6 +239,7 @@ function PrizeSheet({ event, price, onClose }: { event: GameEvent; price: string
 }
 
 const CARD_SIDE = 38;
+const CARD_HEIGHT = 240;
 const CARD_GAP = 10;
 const CHIP = 44;
 const CHIP_JOIN = 13;
@@ -342,7 +343,8 @@ function ClueDrop({ clues, tokens, unlocked, onHint }: {
         </Animated.View>;
       })}
     </ScrollView>
-    <Animated.View key={`${clue.id}-hint`} entering={reduced ? undefined : FadeIn.duration(650)}>
+    <Animated.View key={`${clue.id}-hint`} entering={reduced ? undefined : FadeIn.duration(650)}
+      style={clue.hint ? [s.hintWrap, { width: cardWidth }] : undefined}>
       {!!clue.hint && (unlocked.has(clue.id) ? <View style={s.revealed}>
         <View style={s.inline}><Lightbulb color={amber} size={16} /><Text style={s.kicker}>{t('hint')}</Text></View>
         <Text style={s.subtitle}>{clue.hint}</Text>
@@ -1219,7 +1221,7 @@ const s = StyleSheet.create({
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -9 },
   clueMeta: { color: secondary, fontSize: 14, marginTop: 6, fontVariant: ['tabular-nums'] },
   clueText: { fontSize: 21, lineHeight: 29, color: white, fontWeight: '400', marginTop: 10, marginBottom: 6 },
-  clueCard: { height: 240, borderRadius: 18, backgroundColor: '#141417', borderWidth: 1, borderColor: line, overflow: 'hidden' },
+  clueCard: { height: CARD_HEIGHT, borderRadius: 18, backgroundColor: '#141417', borderWidth: 1, borderColor: line, overflow: 'hidden' },
   pager: { marginHorizontal: -20 },
   edge: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 22 },
   pagerContent: { paddingHorizontal: CARD_SIDE, gap: CARD_GAP },
@@ -1238,8 +1240,9 @@ const s = StyleSheet.create({
   zoneBannerBody: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#141417', borderRadius: 12, borderBottomWidth: 1.5, borderBottomColor: amber, paddingLeft: 16, paddingRight: 6, minHeight: 58 },
   zoneBannerTitle: { color: white, fontSize: 13, letterSpacing: 2, fontWeight: '600', textTransform: 'uppercase' },
   viewZone: { minHeight: 44, minWidth: 44, paddingHorizontal: 10, justifyContent: 'center' },
-  revealed: { paddingVertical: 14, borderColor: line, borderTopWidth: StyleSheet.hairlineWidth },
-  hint: { flexDirection: 'row', gap: 11, minHeight: 48, borderWidth: 1.1 },
+  hintWrap: { alignSelf: 'center', marginTop: 14, height: CARD_HEIGHT },
+  revealed: { flex: 1, borderRadius: 18, backgroundColor: '#141417', borderWidth: 1, borderColor: line, padding: 20, justifyContent: 'center' },
+  hint: { flexDirection: 'row', gap: 11, flex: 1, marginTop: 0, borderRadius: 18, backgroundColor: '#141417', borderWidth: 1.1 },
   rail: { marginTop: 18, flexGrow: 0 },
   railRow: { position: 'absolute', top: 0, flexDirection: 'row', alignItems: 'center', height: CHIP },
   marker: { position: 'absolute', left: 0, bottom: 0, width: 36 },

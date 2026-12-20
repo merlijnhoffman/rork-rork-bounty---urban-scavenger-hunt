@@ -183,6 +183,7 @@ function ClueImage({ url, fill }: { url: string; fill?: boolean }) {
 
 function ClueVideo({ url, fill }: { url: string; fill?: boolean }) {
   const { t } = useLanguage();
+  const videoRef = useRef<VideoView>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<boolean>(false);
   const { uri, handleError } = useMediaSource(url);
@@ -236,11 +237,12 @@ function ClueVideo({ url, fill }: { url: string; fill?: boolean }) {
         </View>
       )}
       <VideoView
+        ref={videoRef}
         player={player}
         style={fill ? styles.fillMedia : styles.clueVideo}
         contentFit={fill ? 'cover' : 'contain'}
         nativeControls={true}
-        fullscreenOptions={{ enable: true }}
+        fullscreenOptions={{ enable: false }}
       />
       {!loading && !isPlaying && (
         <TouchableOpacity
@@ -251,6 +253,15 @@ function ClueVideo({ url, fill }: { url: string; fill?: boolean }) {
           <View style={styles.playButtonCircle}>
             <Play color="#FFF" size={22} fill="#FFF" />
           </View>
+        </TouchableOpacity>
+      )}
+      {!loading && (
+        <TouchableOpacity
+          style={styles.expandBadge}
+          onPress={() => { void videoRef.current?.enterFullscreen().catch(() => {}); }}
+          activeOpacity={0.8}
+        >
+          <Maximize2 color="#FFF" size={14} />
         </TouchableOpacity>
       )}
       {!fill && <View style={styles.mediaLabel}>
